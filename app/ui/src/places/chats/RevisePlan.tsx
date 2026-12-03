@@ -5,7 +5,7 @@ import { useT } from '../../text';
 import { Button } from '../../parts/Button';
 import { Composer } from '../../parts/Composer';
 import { goTo } from '../../shell/navigation';
-import { Suggestion } from '../onboarding/BusinessPick';
+import { Suggestion } from './PlanSuggestion';
 import s from './Chats.module.css';
 
 /** Plan discussion uses the existing suggestion contract: no mutation until Apply, bound to the plan read. */
