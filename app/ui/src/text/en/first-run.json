@@ -1,4 +1,8 @@
 {
+  "first-run.about.backToPlan": "Back to your plan",
+  "first-run.about.purpose": "What should this plan help you do?",
+  "first-run.about.purposeHint": "Optional. For example, help me manage my content and brand partnerships.",
+  "first-run.about.draftHint": "This stays a draft. You can edit it on Today before accepting.",
   "first-run.steps": "Setup steps",
   "first-run.step.ai": "Connect your AI",
   "first-run.step.connected": "Connected: {name}",

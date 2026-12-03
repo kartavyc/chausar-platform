@@ -559,6 +559,7 @@ export type BlueprintRecord = RecordBase<'venture-blueprint'> & {
 
 /** Owner edits. Every field optional; at least one required. Creates a new draft version. */
 export type BlueprintPatch = {
+  steps?: { id: string; title: string }[];
   countryCode?: CountryCode;
   name?: string;
   oneLiner?: string;
@@ -5557,7 +5558,7 @@ export interface WaysView {
  * estimate is always false: a suggestion's words never hold a number or a price, so nothing in them is an estimate.
  */
 export type PlanChangeView = {
-  field: 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added'; offerId: string | null;
+  field: 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added' | 'step-title'; offerId: string | null;
   before: Display; after: Display; line: Display; estimate: boolean;
 };
 /**

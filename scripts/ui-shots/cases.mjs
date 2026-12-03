@@ -15,6 +15,8 @@
 //   note      what the comparison looks at (the walk table in WALK.md)
 
 export const PLACES = [
+  { id: 'plan-editing', path: '#/business/plan?edit=1', note: 'Direct plan editing, including existing offer descriptions' },
+  { id: 'plan-revision-chat', path: '#/chats?revise=plan', note: 'Chat-based plan revisions before the owner applies a suggestion' },
   { id: 'ca-working', path: '#/today', steps: [{business:'Ledgerline'},{hash:'#/work'},{unfold:true}], note:'5C2 typed CA working forms and exact local approvals' },
   { id: 'ca-example', path: '#/today', steps: [{business:'Ledgerline'},{hash:'#/work'},{unfold:true},{press:'Try an assumed example'}], note:'5C2 actual assumed calculator example and receipt' },
   { id: 'today', path: '#/today', board: 'D-Today', phone: 'D-Phone-Today', note: 'header, goal card with the goal and the next best step (4I2), team at work, needs-you cards, working now, earlier' },

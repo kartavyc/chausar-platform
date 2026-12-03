@@ -567,6 +567,19 @@ export class FakeBusinessDesk {
     if (patch.name !== undefined) next.name = told(text(patch.name, 60, 'The name'));
     if (patch.oneLiner !== undefined) next.oneLiner = told(text(patch.oneLiner, 160, 'The one line'));
     if (patch.customer !== undefined) next.customer = told(text(patch.customer, 200, "Who it's for"));
+    if (patch.steps !== undefined) {
+      if (next.flagshipSteps) throw invalid('This work plan has fixed steps. Edit its offers and audience instead.');
+      if (!Array.isArray(patch.steps) || patch.steps.length < 1 || patch.steps.length > next.deliverySteps.length) throw invalid('Send one change for each step you edit.');
+      const seen = new Set<string>();
+      for (const item of patch.steps) {
+        if (!item || typeof item !== 'object' || Object.keys(item).sort().join(',') !== 'id,title') throw invalid('Send the required fields and nothing else.');
+        const step = next.deliverySteps.find(step => step.id === item.id);
+        if (!step || seen.has(step.id)) throw invalid('Name each step in your plan once.');
+        seen.add(step.id);
+        if (typeof item.title === 'string' && /[\n\r\t]/.test(item.title.trim())) throw invalid('The step title must be one line.');
+        step.title = told(text(item.title, 160, 'The step title'));
+      }
+    }
     const typedPrices: Record<string, string> = {};
     for (const change of Array.isArray(patch.offers) ? (patch.offers as Record<string, unknown>[]) : []) {
       const offer = next.offers.find((o) => o.id === change.id);
@@ -646,7 +659,7 @@ export class FakeBusinessDesk {
     }
     // One-shot A1 (row 3), as core/blueprint.ts: words the owner wrote make the plan theirs; a price changes no words.
     const offerWords = Array.isArray(patch.offers) && (patch.offers as Record<string, unknown>[]).some((change) => change && (change.name !== undefined || change.description !== undefined));
-    if (patch.name !== undefined || patch.oneLiner !== undefined || patch.customer !== undefined || offerWords || patch.addOffer !== undefined) next.source = 'owner';
+    if (patch.name !== undefined || patch.oneLiner !== undefined || patch.customer !== undefined || patch.steps !== undefined || offerWords || patch.addOffer !== undefined) next.source = 'owner';
     next.digest = this.host.digest({ ...next, digest: '' });
     if (country.code !== beforeCountry.code) for (const offer of next.offers) delete this.prices[`${biz}:${offer.id}`];
     for (const [offerId, display] of Object.entries(typedPrices)) this.prices[`${biz}:${offerId}`] = display;

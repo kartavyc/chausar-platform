@@ -164,7 +164,7 @@ function familiesWithProfessions(): FamilyTileLite[] {
 }
 
 /** A1 final check and A2: one AI About you read, by its call id, with the offers it answered. */
-export type AboutCallLite = { callId: string; offers: { name: string; line: string }[] };
+export type AboutCallLite = { callId: string; offers: { name: string; line: string }[]; oneLiner?: string; customer?: string };
 
 export class FakeFirstRun {
   private readonly host: FirstRunHost;

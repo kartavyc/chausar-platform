@@ -1,4 +1,8 @@
 {
+  "first-run.about.backToPlan": "अपने प्लान पर वापस",
+  "first-run.about.purpose": "यह प्लान आपकी किस काम में मदद करे?",
+  "first-run.about.purposeHint": "चाहें तो लिखें। जैसे, मेरे कंटेंट और ब्रांड पार्टनरशिप सँभालने में मदद करे।",
+  "first-run.about.draftHint": "यह ड्राफ़्ट ही रहता है। मंज़ूर करने से पहले आप इसे आज पर बदल सकते हैं।",
   "first-run.steps": "सेटअप के कदम",
   "first-run.step.ai": "अपना AI जोड़ें",
   "first-run.step.connected": "जुड़ा हुआ: {name}",

@@ -39,7 +39,7 @@ export function Start({ onStarted, onBegin, plan, onKept }: {
    * W6 6C2: the plan About you kept (its idea and the confirmed country). Start then shows no box: it keeps that plan at
    * once, asking only what the engine forces (a passphrase, the recovery code), and calls onKept instead of opening Today.
    */
-  plan?: { idea: string; countryCode: string; name?: string; offers?: readonly { name: string; line: string }[]; by?: 'model' | 'template' | 'owner'; callId?: string } | undefined;
+  plan?: { idea: string; countryCode: string; name?: string; offers?: readonly { name: string; line: string }[]; by?: 'model' | 'template' | 'owner'; callId?: string; oneLiner?: string; customer?: string } | undefined;
   onKept?: (() => void | Promise<void>) | undefined;
 }) {
   const t = useT();
@@ -139,11 +139,11 @@ export function Start({ onStarted, onBegin, plan, onKept }: {
     }
   }
 
-  async function begin(idea: string, code: string, shown?: { name?: string; offers?: readonly { name: string; line: string }[]; by?: 'model' | 'template' | 'owner'; callId?: string }) {
+  async function begin(idea: string, code: string, shown?: { name?: string; offers?: readonly { name: string; line: string }[]; by?: 'model' | 'template' | 'owner'; callId?: string; oneLiner?: string; customer?: string }) {
     setStage({ kind: 'working', step: 'read' });
     // One-shot A1 (row 3): a plan kept on About you keeps the name and offers its card showed.
     const name = shown?.name?.trim() || (await client.request('venture.preview', { idea, countryCode: code })).serviceLabel.trim() || DEFAULT_NAME;
-    await keep({ idea, countryCode: code, name, ...(shown?.offers?.length ? { offers: shown.offers, by: shown.by ?? 'template', ...(shown.callId ? { callId: shown.callId } : {}) } : {}) });
+    await keep({ idea, countryCode: code, name, ...(shown?.offers?.length ? { offers: shown.offers, by: shown.by ?? 'template', ...(shown.callId ? { callId: shown.callId } : {}), ...(shown.oneLiner ? { oneLiner: shown.oneLiner } : {}), ...(shown.customer ? { customer: shown.customer } : {}) } : {}) });
   }
 
   function submit(event?: FormEvent) {

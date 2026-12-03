@@ -1,4 +1,9 @@
 {
+  "business.editPlan": "Edit plan",
+  "business.stepTitle": "Step {number}",
+  "business.editStepsHint": "Describe your workflow. Who does each step and what Chausar can do stay the same.",
+  "business.offerName": "Offer name {number}",
+  "business.offerDescription": "Offer description {number}",
   "business.keep": "Keep this business",
   "business.app": "This app",
   "business.app.motion": "Animations",

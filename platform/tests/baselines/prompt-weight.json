@@ -1,8 +1,8 @@
 {
   "about": {
-    "instructionChars": 4454,
+    "instructionChars": 4639,
     "inputChars": 7017,
-    "schemaChars": 2879
+    "schemaChars": 2977
   },
   "country-suggestion": {
     "instructionChars": 643,
@@ -15,14 +15,14 @@
     "schemaChars": 721
   },
   "plan-suggest": {
-    "instructionChars": 822,
-    "inputChars": 363,
-    "schemaChars": 1107
+    "instructionChars": 630,
+    "inputChars": 503,
+    "schemaChars": 881
   },
   "plan-suggest-repair": {
-    "instructionChars": 950,
-    "inputChars": 450,
-    "schemaChars": 1107
+    "instructionChars": 758,
+    "inputChars": 590,
+    "schemaChars": 881
   },
   "brief": {
     "instructionChars": 257,
@@ -35,7 +35,7 @@
     "schemaChars": 259
   },
   "delivery": {
-    "instructionChars": 1035,
+    "instructionChars": 1034,
     "inputChars": 500,
     "schemaChars": 906
   },
@@ -46,7 +46,7 @@
     "toolManifestChars": 377
   },
   "harness-write": {
-    "instructionChars": 1323,
+    "instructionChars": 1315,
     "inputChars": 761,
     "schemaChars": 906
   },
@@ -66,7 +66,7 @@
     "schemaChars": 282
   },
   "triage-rule": {
-    "instructionChars": 575,
+    "instructionChars": 572,
     "inputChars": 119,
     "schemaChars": 541
   },

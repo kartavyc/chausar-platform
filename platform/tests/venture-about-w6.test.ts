@@ -119,6 +119,18 @@ test('about.read through the connected AI returns its family, offers and country
   assert.ok(!JSON.stringify(read).match(/price|amount/i));
 });
 
+test('about.read keeps a creator own words when the AI family differs from the legacy classifier', async t => {
+  const words = 'I am an influencer with my own YouTube channel. I want Chausar to manage my content and brand partnerships, not find influencers as clients.';
+  const answer = { familyId: 'writing', offers: [{ name: 'Brand partnerships', line: 'Relevant collaborations on my own channel.' }], countryCode: null, evidence: null,
+    oneLiner: 'Manage my own content and brand partnerships.', customer: 'My viewers and brand partners.' };
+  const { engine } = await engineFor(t, { responses: [anthropicEntry('decide', answer, [words])] });
+  await connectPair(engine);
+  const read = await engine.request('venture.about.read', { text: words }) as any;
+  assert.equal(read.idea, words);
+  assert.equal(read.oneLiner, answer.oneLiner);
+  assert.equal(read.customer, answer.customer);
+});
+
 test('about.read reads a LinkedIn export through the AI as the owner file, and refuses a PDF it cannot read', async t => {
   const zipped = linkedinZip([PROFILE_HEAD, ['Asha', 'Rao', '', '', '', 'Video Editor', 'Editing for YouTube creators', 'Media', '', 'Pune, Maharashtra, India', '', '', '']]);
   const answer = { familyId: 'creative', offers: [{ name: 'Video edits', line: 'Raw footage cut into ready videos' }], countryCode: 'IN', evidence: 'Pune, Maharashtra, India' };

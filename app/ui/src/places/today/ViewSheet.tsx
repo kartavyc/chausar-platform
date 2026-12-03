@@ -3,6 +3,7 @@ import { useT } from '../../text';
 import { useEngine, useResource } from '../../engine/context';
 import { Button } from '../../parts/Button';
 import { Sheet } from '../../parts/Sheet';
+import { goTo } from '../../shell/navigation';
 import { AmountsText } from '../../parts/AmountsText';
 import type { SheetComponentProps } from '../../shell/sheets';
 import type { QueueItemView } from '../../engine/types';
@@ -92,6 +93,11 @@ export function ViewSheet({ id, onClose, returnFocus }: SheetComponentProps) {
         : accept ? <Button variant="primary" disabled={accepting} onClick={() => void acceptPlan()}>{accept.label}</Button> : undefined}
     >
       {decided && <p className={s.sheetDecided} role="status" data-sheet-decided="">{decided.line}</p>}
+      {/* Revising a plan (docs/venture/plan-revisions.md): the footer keeps the one filled button, Accept. */}
+      {kind === 'plan' && <div className={s.planActions}>
+        <Button onClick={() => { onClose(); goTo('chats', undefined, { revise: 'plan' }); }}>{t('chats.revise.title')}</Button>
+        <Button onClick={() => { onClose(); goTo('business', 'plan', { edit: '1' }); }}>{t('business.editPlan')}</Button>
+      </div>}
       {shown.sections.map((section, i) => (
         <section key={`${section.heading ?? ''}:${i}`} className={s.part}>
           {section.heading && <h3 className={s.partHeading}>{section.heading}</h3>}

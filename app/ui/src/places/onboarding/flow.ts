@@ -33,7 +33,7 @@ export type Request = EngineClient['request'];
  * plan's offers; without them the plan keeps the template's.
  */
 /** unit: the unit the card showed for the offer (the engine's core/offer-units.ts); the plan keeps the offer priced in it. */
-export interface Sentence { idea: string; countryCode: string; name: string; offers?: readonly { name: string; line: string; unit?: OfferUnit }[]; by?: 'model' | 'template' | 'owner'; callId?: string }
+export interface Sentence { idea: string; countryCode: string; name: string; offers?: readonly { name: string; line: string; unit?: OfferUnit }[]; by?: 'model' | 'template' | 'owner'; callId?: string; oneLiner?: string; customer?: string }
 
 const ZONE_COUNTRIES: Readonly<Record<string, string>> = Object.freeze({
   ...Object.fromEntries(Object.entries(COUNTRY_TIME_ZONES).map(([country, zone]) => [zone, country])),
@@ -156,7 +156,7 @@ export async function setUpPlan(request: Request, sentence: Sentence): Promise<v
   const shownName = sentence.name.trim();
   try {
     await request('venture.blueprint.draft', offers.length && shownName.length >= 2 && shownName.length <= 60
-      ? { useTemplate: true, shown: { name: shownName, by: sentence.by ?? 'template', ...(sentence.callId ? { callId: sentence.callId } : {}), offers } } : { useTemplate: true });
+      ? { useTemplate: true, shown: { name: shownName, by: sentence.by ?? 'template', ...(sentence.callId ? { callId: sentence.callId } : {}), ...(sentence.oneLiner ? { oneLiner: sentence.oneLiner } : {}), ...(sentence.customer ? { customer: sentence.customer } : {}), offers } } : { useTemplate: true });
   } catch (error) {
     // A retry after the kept plan was saved: it is saved already, so running this again stays safe.
     if (!(error instanceof EngineError && error.code === 'PLAN_ALREADY_KEPT')) throw error;

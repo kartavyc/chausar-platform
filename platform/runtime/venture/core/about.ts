@@ -44,7 +44,7 @@ import { NO_WORK, type Work } from '../../work-progress.ts';
 import { WORK_STEPS } from '../views/work-steps.ts';
 
 export type { AboutRead, FamilyTile } from './first-run-types.ts';
-type AboutAnswer = { familyId: FamilyId | null; professionId: string | null; offers: FamilyOffer[]; countryCode: CountryCode | null; evidence: string | null; reply?: string; way?: WayToEarn; team?: TeamCard[]; needs?: NeedId[]; name?: string };
+type AboutAnswer = { familyId: FamilyId | null; professionId: string | null; offers: FamilyOffer[]; countryCode: CountryCode | null; evidence: string | null; reply?: string; oneLiner?: string; customer?: string; way?: WayToEarn; team?: TeamCard[]; needs?: NeedId[]; name?: string };
 /** The built-in plans' own labels ("Service business"): what a screen shows when nobody named the business. Never a name. */
 const PLAN_LABELS: readonly string[] = Object.freeze(Object.values(SERVICE_TYPE_LABELS));
 
@@ -97,6 +97,8 @@ export const ABOUT_INSTRUCTIONS = [
   // The unit (core/offer-units.ts): how the trade charges for it, from the schema's list; never an amount.
   'Suggest up to three offers the owner could sell: a short name, one plain line and, as unit how that trade charges for it (a monthly plan per month, a yearly contract per year, goods per piece or set, subtitles per minute).',
   'Never put a price, amount, number, currency or link in an offer; prices are always set by the owner.',
+  // The plan's purpose and audience (Revising a plan, docs/venture/plan-revisions.md): in the owner's own role.
+  'As oneLiner, what the plan helps the owner do; as customer, whom it serves; in the owner\'s own role (a creator wanting a manager runs their own work, not an agency); null when unclear.',
   // One-shot A4 (hands-on row 9): a file sent alone has no owner words, so the file counts as much as the words do.
   // The listed families are no gate: clear work that fits none of them keeps its offers and gets no family.
   // The list has no field for advising a business; said outright, as the nearest field brings the wrong rules.
@@ -152,7 +154,7 @@ export function aboutTask({ text, file, before = null }: { text: string; file: D
     purpose: 'decide', instructions: ABOUT_INSTRUCTIONS,
     input: { ownerWords: text, ...(shown ? { before: beforeInput(shown) } : {}), families, professions, countries, capabilities: [...WAY_CAPABILITIES], ...(order ? { orderAgents: order.agents.map(agent => ({ ...agent })) } : {}) }, schemaName: 'chausar-owner-about-v2',
     schema: {
-      type: 'object', additionalProperties: false, required: ['familyId', 'professionId', 'offers', 'countryCode', 'evidence', 'reply', 'way', 'team', 'needs', 'name'],
+      type: 'object', additionalProperties: false, required: ['familyId', 'professionId', 'offers', 'countryCode', 'evidence', 'reply', 'way', 'team', 'needs', 'name', 'oneLiner', 'customer'],
       properties: {
         familyId: { type: ['string', 'null'], enum: [...FAMILY_IDS, null] },
         professionId: { type: ['string', 'null'], enum: [...professions.map(item => item.id), null] },
@@ -167,15 +169,18 @@ export function aboutTask({ text, file, before = null }: { text: string; file: D
         team: TEAM_SCHEMA,
         needs: { type: 'array', items: { type: 'string', enum: [...NEED_IDS] } },
         name: { type: ['string', 'null'] },
+        oneLiner: { type: ['string', 'null'] },
+        customer: { type: ['string', 'null'] },
       },
     },
     // Room for the answer with a way and a team of three (the team adds about 200 tokens to what a way took), for up
-    // to four need ids beside them (about 40 more), and for a unit on each offer and a department on each agent (about 40).
-    containsClientData: false, maxOutputTokens: 980,
+    // to four need ids beside them (about 40 more), for a unit on each offer and a department on each agent (about 40),
+    // and for the plan's purpose and audience lines (about 60).
+    containsClientData: false, maxOutputTokens: 1040,
     // A2: the offers this read answered stay on its call record, so a kept card is the AI's only with these offers.
-    keep: answer => ({ offers: answer.offers.map(offer => ({ name: offer.name, line: offer.line })) }),
+    keep: answer => ({ offers: answer.offers.map(offer => ({ name: offer.name, line: offer.line })), ...(answer.oneLiner ? { oneLiner: answer.oneLiner } : {}), ...(answer.customer ? { customer: answer.customer } : {}) }),
     validate(raw): AboutAnswer {
-      const body = exactPayload(raw, ['familyId', 'professionId', 'offers', 'countryCode', 'evidence', 'reply', 'way', 'team', 'needs', 'name'], ['familyId', 'offers', 'countryCode', 'evidence'], 'MODEL_OUTPUT_REJECTED');
+      const body = exactPayload(raw, ['familyId', 'professionId', 'offers', 'countryCode', 'evidence', 'reply', 'way', 'team', 'needs', 'name', 'oneLiner', 'customer'], ['familyId', 'offers', 'countryCode', 'evidence'], 'MODEL_OUTPUT_REJECTED');
       const written = keptReply(body.reply);
       // A way that is not whole, plain and free of prices is dropped; the read stands without one (core/way.ts).
       // The way is said to the owner ("you"), as every screen speaks (core/owner-voice.ts). In a follow-up a way that
@@ -185,6 +190,12 @@ export function aboutTask({ text, file, before = null }: { text: string; file: D
       const way = wrote ? keptWay({ ...wrote, ...Object.fromEntries(WAY_FIELDS.map(part => [part, ownerVoice(wrote[part], { team: part === 'teamDoes' })])), firstWeek: wrote.firstWeek.map(step => ownerVoice(step)) }) ?? wrote : before?.plan.way ?? null;
       // The needs stand only beside a way: listed ids only, at most four; anything else is dropped (core/needs-data.ts).
       const needs = way ? keptNeeds(body.needs) : [];
+      // The purpose and audience stand only as one plain line each with no amount or link; anything else is dropped.
+      const details: { oneLiner?: string; customer?: string } = {};
+      for (const [key, max] of [['oneLiner', 160], ['customer', 200]] as const) {
+        const value = typeof body[key] === 'string' ? (body[key] as string).trim() : '';
+        if (value.length >= 2 && value.length <= max && !/[\n\r\t]/.test(value) && !NOT_IN_AN_OFFER.test(value)) details[key] = value;
+      }
       check(body.familyId === null || isFamilyId(body.familyId), 'MODEL_OUTPUT_REJECTED', 'Choose a family from the supplied list.');
       // A follow-up rarely says the work again: an answer that names no field keeps the field and profession on the card.
       if (before && body.familyId === null && body.professionId === null) { body.familyId = before.plan.familyId; body.professionId = before.plan.professionId; }
@@ -217,7 +228,7 @@ export function aboutTask({ text, file, before = null }: { text: string; file: D
       const name = ownBusinessName(body.name, PLAN_LABELS) ?? ownBusinessName(before?.plan.name, PLAN_LABELS) ?? fallbackBusinessName(said, offers);
       // A follow-up's reply is what really changed, then the AI's question (core/about-reply.ts); a first reply is the AI's own.
       const reply = before ? followUpReply({ before, said: text, after: { offers, way, team }, reply: written }) : written;
-      const kept = { ...(reply ? { reply } : {}), ...(way ? { way } : {}), ...(team.length ? { team } : {}), ...(needs.length ? { needs } : {}), ...(name ? { name } : {}) };
+      const kept = { ...details, ...(reply ? { reply } : {}), ...(way ? { way } : {}), ...(team.length ? { team } : {}), ...(needs.length ? { needs } : {}), ...(name ? { name } : {}) };
       if (body.countryCode === null) {
         check(body.evidence === null, 'MODEL_OUTPUT_REJECTED', 'An unclear owner location has no country evidence.');
       } else {
@@ -417,6 +428,8 @@ async function aboutReadSteps(deps: VentureDeps, ctx: Context, payload: unknown,
     ...(answer.name && answer.offers.length > 0 ? { name: answer.name } : {}),
     // What that way needs from outside, carried only with it; Keep this plan keeps them (venture.owner.set).
     ...(answer.way && answer.offers.length > 0 && answer.needs?.length ? { needs: answer.needs } : {}),
+    ...(answer.oneLiner ? { oneLiner: answer.oneLiner } : {}),
+    ...(answer.customer ? { customer: answer.customer } : {}),
   };
 }
 

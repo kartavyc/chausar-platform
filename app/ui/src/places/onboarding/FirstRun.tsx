@@ -185,8 +185,10 @@ export function FirstRun({ status, onStarted, onBack, onExisting, later = false,
         </div>
         {step === 'reuse' && <div className={f.wrap}><p className={f.progress} role="status">{t('first-run.ai.checking')}</p></div>}
         {step === 'ai' && <ConnectAi onDone={(name) => { setConnected(name); goStep('about'); }} onSkip={() => { setConnected(null); goStep('about'); }} />}
-        {step === 'about' && <AboutYou connected={connected !== null} onMode={setAboutMode} draft={draft} onConnect={(typed) => { setDraft(typed); setAboutMode('a'); goStep('ai'); }}
-          onKeep={(next) => { setPlan(next); setProfession(null); goStep(next.read.family && !next.read.ownKind ? 'who' : 'check'); }} />}
+        {/* Kept mounted and hidden past About you, so Back to your plan returns to the card as the owner left it. */}
+        {step !== 'ai' && step !== 'reuse' && !inVault && <div hidden={step !== 'about'}><AboutYou connected={connected !== null} onMode={setAboutMode} draft={draft} onConnect={(typed) => { setDraft(typed); setAboutMode('a'); goStep('ai'); }}
+          onKeep={(next) => { setPlan(next); setProfession(null); goStep(next.read.family && !next.read.ownKind ? 'who' : 'check'); }} /></div>}
+        {!begun && !inVault && (step === 'who' || step === 'check') && <Button variant="quiet" onClick={() => goStep('about')}>{t('first-run.about.backToPlan')}</Button>}
         {/* Work outside the listed fields has no list of professions to pick from: it goes straight to the side-work question.
             So does work the AI read that fits none of its field's professions (the engine's ownKind): the rules step reads the field. */}
         {step === 'who' && plan?.read.family && <ProfessionPick family={plan.read.family} picked={plan.read.profession} onDone={(id) => { setProfession(id); goStep('check'); }} />}
@@ -199,7 +201,7 @@ export function FirstRun({ status, onStarted, onBack, onExisting, later = false,
         )}
         {step === 'keep' && plan && (
           <div className={f.wrap}>
-            <Start onStarted={onStarted} onBegin={setBegun} plan={{ idea: plan.read.idea, countryCode: plan.countryCode, name: plan.name, offers: plan.read.offers, by: plan.read.ownOffers ? 'owner' : plan.read.source === 'ai' ? 'model' : 'template', ...(plan.read.callId ? { callId: plan.read.callId } : {}) }} onKept={kept} />
+            <Start onStarted={onStarted} onBegin={setBegun} plan={{ idea: plan.read.idea, countryCode: plan.countryCode, name: plan.name, offers: plan.read.offers, ...plan.details, by: plan.read.ownOffers ? 'owner' : plan.read.source === 'ai' ? 'model' : 'template', ...(plan.read.callId ? { callId: plan.read.callId } : {}) }} onKept={kept} />
           </div>
         )}
         {step === 'needs' && teamProblem && <InlineError>{t('first-run.team.failed', { message: teamProblem })}</InlineError>}

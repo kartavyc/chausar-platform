@@ -309,6 +309,7 @@ export function ChiefThread({ threadId, ask, onAskTaken, onListChanged, phone }:
           <h2 id={titleId} className={s.paneTitle}>{thread ? <span data-content="">{thread.title}</span> : t('chats.thread.new')}</h2>
           <p className={s.paneRole}>{t('chats.thread.role')}</p>
         </div>
+        <Button variant="quiet" size="sm" onClick={() => goTo('chats', undefined, { revise: 'plan' })}>{t('chats.revise.title')}</Button>
         {thread && (
           <div className={s.paneActions} role="group" aria-label={t('chats.thread.actions')}>
             <Button variant="quiet" size="sm" aria-pressed={thread.pinned} disabled={pinning}

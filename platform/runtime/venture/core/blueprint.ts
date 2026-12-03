@@ -657,7 +657,7 @@ export function ensureTerms(tx: VentureTx, blueprint: BlueprintRecord): void {
 // Owner edits
 // ---------------------------------------------------------------------------
 
-const PATCH_KEYS = ['countryCode', 'name', 'oneLiner', 'customer', 'taxRegistered', 'taxRate', 'taxId', 'taxState', 'sacCode', 'lutConfirmed', 'offers', 'addOffer', 'removeOffer'] as const;
+const PATCH_KEYS = ['countryCode', 'name', 'oneLiner', 'customer', 'taxRegistered', 'taxRate', 'taxId', 'taxState', 'sacCode', 'lutConfirmed', 'offers', 'addOffer', 'removeOffer', 'steps'] as const;
 const DIGEST_TEXT = /^[a-f0-9]{64}$/;
 const STALE_SUGGESTION = 'Your plan changed since this was suggested. Ask again, then apply it.';
 
@@ -814,7 +814,7 @@ function mirrorIntoInterview(tx: VentureTx, venture: VentureRecord, blueprint: B
 /** venture.blueprint.draft { useTemplate? } (prepare). "Rewrite with AI" is this call without useTemplate. */
 /** A card offer: words only, never an amount, a currency or a link (core/about.ts keeps the same rule for the AI's). */
 const NOT_IN_SHOWN = /[\p{N}\p{Sc}]|:\/\/|[\u0000-\u001F\u007F]/u;
-type Shown = { name: string; by: 'model' | 'template' | 'owner'; callId: string | null; offers: { name: string; line: string; unit: OfferUnit }[] };
+type Shown = { name: string; by: 'model' | 'template' | 'owner'; callId: string | null; oneLiner?: string; customer?: string; offers: { name: string; line: string; unit: OfferUnit }[] };
 /** The ids a kept card's offers take, in order (Offer.id: 'offer_1' .. 'offer_3'); About you shows at most three. */
 const SHOWN_OFFER_IDS = ['offer_1', 'offer_2', 'offer_3'] as const;
 
@@ -825,7 +825,7 @@ const SHOWN_OFFER_IDS = ['offer_1', 'offer_2', 'offer_3'] as const;
  * Later edits go through venture.blueprint.update.
  */
 function shownOf(value: unknown): Shown {
-  const body = exactPayload(value, ['name', 'by', 'offers', 'callId'], ['name', 'by', 'offers']);
+  const body = exactPayload(value, ['name', 'by', 'offers', 'callId', 'oneLiner', 'customer'], ['name', 'by', 'offers']);
   check(body.by === 'model' || body.by === 'template' || body.by === 'owner', 'INVALID_VENTURE_REQUEST', 'Say who wrote the plan you kept: model, template or owner.');
   // A1 final check: the About you read's own call, which the AI label is checked against.
   check(body.callId === undefined || (typeof body.callId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(body.callId)), 'INVALID_VENTURE_REQUEST', 'Send the id of the reading that wrote the plan.');
@@ -841,7 +841,10 @@ function shownOf(value: unknown): Shown {
     check(!NOT_IN_SHOWN.test(offerName) && !NOT_IN_SHOWN.test(line), 'INVALID_VENTURE_REQUEST', 'An offer is plain words with no amount or link. You set prices after the plan is kept.');
     return { name: offerName, line, unit: (offer.unit as OfferUnit | undefined) ?? 'project' };
   });
-  return { name, by: body.by, callId: (body.callId as string | undefined) ?? null, offers };
+  return { name, by: body.by, callId: (body.callId as string | undefined) ?? null, offers,
+    ...(body.oneLiner === undefined ? {} : { oneLiner: singleLine(body.oneLiner, 'The one line summary', { min: 2, max: 160 }) }),
+    ...(body.customer === undefined ? {} : { customer: singleLine(body.customer, 'Who it is for', { min: 2, max: 200 }) }),
+  };
 }
 
 /** Offers as the card folds them: each name and line with its spacing folded, in order. */
@@ -866,8 +869,12 @@ function aboutReadCalled(calls: readonly ModelCallRecord[], shown: Shown): boole
   return !!answered && foldedOffers(answered) === foldedOffers(shown.offers);
 }
 
-/** The kept card on the drafted record: its name and exactly its offers, each in the unit the card showed, with no price. */
-function applyShown(record: BlueprintRecord, shown: Shown): void {
+/**
+ * The kept card on the drafted record: its name and exactly its offers, each in the unit the card showed, with no price.
+ * modelDetails: the purpose and audience the verified About you read answered; card words equal to them stay the AI's,
+ * and any other the card kept are the owner's own.
+ */
+function applyShown(record: BlueprintRecord, shown: Shown, modelDetails?: { oneLiner?: unknown; customer?: unknown }): void {
   // The owner's own offers are told by the owner; the name and the one line beside them stay the built-in plan's.
   const by = shown.by === 'owner' ? 'template' : shown.by;
   const words = (value: string) => labelled(value, 'assumption', by);
@@ -886,6 +893,9 @@ function applyShown(record: BlueprintRecord, shown: Shown): void {
     };
   }), ...owned];
   record.source = by;
+  if (shown.oneLiner) record.oneLiner = shown.oneLiner === modelDetails?.oneLiner ? labelled(shown.oneLiner, 'assumption', 'model') : toldByYou(shown.oneLiner);
+  if (shown.customer) record.customer = shown.customer === modelDetails?.customer ? labelled(shown.customer, 'assumption', 'model') : toldByYou(shown.customer);
+  if ((shown.oneLiner && record.oneLiner.by === 'owner') || (shown.customer && record.customer.by === 'owner')) record.source = 'owner';
   seal(record);
 }
 
@@ -950,7 +960,9 @@ export async function blueprintDraft(deps: VentureDeps, ctx: Context, payload: u
       // A1 re-review: the AI's label only when this business holds the AI call that read the owner (handed over from the
       // draft at venture.create); on the window's word alone the words are labelled the template's, and the keep goes on.
       const calls = [...tx.list('venture-model-call'), ...(deps.draft?.ai()?.calls ?? [])];
-      applyShown(record, shown.by === 'model' && !aboutReadCalled(calls, shown) ? { ...shown, by: 'template' } : shown);
+      const verified = shown.by === 'model' && aboutReadCalled(calls, shown);
+      const kept = verified ? calls.find(call => call.id === shown.callId)?.kept as { oneLiner?: unknown; customer?: unknown } | undefined : undefined;
+      applyShown(record, shown.by === 'model' && !verified ? { ...shown, by: 'template' } : shown, kept);
     }
     tx.put(record);
     tx.touch({ blueprintId: record.id, status: statusAtLeast(current.status, 'blueprint') });
@@ -1011,12 +1023,24 @@ export async function blueprintUpdate(deps: VentureDeps, ctx: Context, payload: 
     if (has(patch, 'name')) next.name = toldByYou(singleLine(patch.name, 'The business name', { min: 2, max: 60 }));
     if (has(patch, 'oneLiner')) next.oneLiner = toldByYou(singleLine(patch.oneLiner, 'The one line summary', { min: 2, max: 160 }));
     if (has(patch, 'customer')) next.customer = toldByYou(singleLine(patch.customer, 'Who it is for', { min: 2, max: 200 }));
+    if (has(patch, 'steps')) {
+      check(!next.flagshipSteps, 'INVALID_VENTURE_REQUEST', 'This work plan has fixed steps. Edit its offers and audience instead.');
+      check(Array.isArray(patch.steps) && patch.steps.length >= 1 && patch.steps.length <= next.deliverySteps.length, 'INVALID_VENTURE_REQUEST', 'Send one change for each step you edit.');
+      const seen = new Set<string>();
+      for (const item of patch.steps as unknown[]) {
+        const change = exactPayload(item, ['id', 'title'], ['id', 'title']);
+        const step = next.deliverySteps.find(step => step.id === change.id);
+        check(step && !seen.has(step.id), 'INVALID_VENTURE_REQUEST', 'Name each step in your plan once.');
+        seen.add(step.id);
+        step.title = toldByYou(singleLine(change.title, 'The step title', { min: 2, max: 160 }));
+      }
+    }
     if (has(patch, 'removeOffer')) removeOwnerOffer(tx, next, patch.removeOffer);
     if (has(patch, 'offers')) applyOfferPatches(next, patch.offers, country, mirror);
     if (adding) addOwnerOffer(tx, next, adding);
     // One-shot A1 (row 3): words the owner wrote make the plan theirs; a price or a tax setting changes no words.
     const offerWords = has(patch, 'offers') && Array.isArray(patch.offers) && (patch.offers as Record<string, unknown>[]).some(change => change && (Object.hasOwn(change, 'name') || Object.hasOwn(change, 'description')));
-    if (has(patch, 'name') || has(patch, 'oneLiner') || has(patch, 'customer') || offerWords || adding) next.source = 'owner';
+    if (has(patch, 'name') || has(patch, 'oneLiner') || has(patch, 'customer') || has(patch, 'steps') || offerWords || adding) next.source = 'owner';
     syncOwnerOffers(tx, next);
     applyTaxPatch(next.backOffice, patch, country, mirror);
     withTaxInvoiceFields(next.backOffice, country);

@@ -1715,7 +1715,7 @@ export class FakeEngine {
   private shownOf(value: unknown): KeptShownLite | null {
     if (value === undefined) return null;
     const bad = () => new EngineError('INVALID_VENTURE_REQUEST', 'Send the required fields and nothing else.');
-    if (!value || typeof value !== 'object' || !['by,name,offers', 'by,callId,name,offers'].includes(Object.keys(value).sort().join(','))) throw bad();
+    if (!value || typeof value !== 'object' || Object.keys(value).some(key => !['by', 'name', 'offers', 'callId', 'oneLiner', 'customer'].includes(key)) || !['by', 'name', 'offers'].every(key => Object.hasOwn(value, key))) throw bad();
     const body = value as Record<string, unknown>;
     if (body.by !== 'model' && body.by !== 'template' && body.by !== 'owner') throw new EngineError('INVALID_VENTURE_REQUEST', 'Say who wrote the plan you kept: model, template or owner.');
     // A2, as core/blueprint.ts shownOf: the call id is checked right after who wrote it, before the name and offers.
@@ -1735,7 +1735,16 @@ export class FakeEngine {
       if (/[\p{N}\p{Sc}]|:\/\//u.test(offerName) || /[\p{N}\p{Sc}]|:\/\//u.test(line)) throw new EngineError('INVALID_VENTURE_REQUEST', 'An offer is plain words with no amount or link. You set prices after the plan is kept.');
       return { name: offerName, line, ...(isOfferUnit(offer.unit) ? { unit: offer.unit } : {}) };
     });
-    return { name, by: body.by, ...(typeof body.callId === 'string' ? { callId: body.callId } : {}), offers };
+    const details: { oneLiner?: string; customer?: string } = {};
+    for (const [key, max, label] of [['oneLiner', 160, 'The one line summary'], ['customer', 200, 'Who it is for']] as const) {
+      if (body[key] === undefined) continue;
+      const value = body[key];
+      if (typeof value === 'string' && /[\n\r\t]/.test(value.trim())) throw new EngineError('INVALID_VENTURE_REQUEST', `${label} must be one line.`);
+      if (typeof value !== 'string' || value.trim().length < 2 || value.trim().length > max) throw new EngineError('INVALID_VENTURE_REQUEST', `${label} must be between 2 and ${max} characters.`);
+      if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value.trim())) throw new EngineError('INVALID_VENTURE_REQUEST', `${label} contains characters Chausar cannot keep.`);
+      details[key] = value.trim();
+    }
+    return { name, by: body.by, ...(typeof body.callId === 'string' ? { callId: body.callId } : {}), offers, ...details };
   }
 
   private draftPlan(questions: InterviewQuestionLite[], rawShown?: unknown, useTemplate = true): BlueprintViewLite {
@@ -1817,6 +1826,8 @@ export class FakeEngine {
       // One-shot B1 (A3 notes line 51), as applyShown: the one line from the kept offers, on the plan and its Today row.
       const line = shownLine(shown.offers.map((kept) => kept.name));
       if (line) view.blueprint.oneLiner = words(line);
+      if (shown.oneLiner) view.blueprint.oneLiner = by === 'model' && read?.oneLiner === shown.oneLiner ? words(shown.oneLiner) : { value: shown.oneLiner, label: 'told-by-you', by: 'owner' };
+      if (shown.customer) view.blueprint.customer = by === 'model' && read?.customer === shown.customer ? words(shown.customer) : { value: shown.customer, label: 'told-by-you', by: 'owner' };
       const planRow = this.rows.find((row) => row.id === `q-plan-${business.id}`);
       if (planRow) { planRow.line = view.blueprint.oneLiner.value; const { digest: _was, ...seed } = planRow; planRow.digest = digestOf(seed); }
       (view.blueprint as BlueprintViewLite['blueprint']).offers = shown.offers.map((kept, index) => ({
@@ -1824,7 +1835,7 @@ export class FakeEngine {
         name: offerWords(kept.name), description: offerWords(kept.line.length >= 2 ? kept.line : kept.name),
         pricing: { model: modelOfUnit(kept.unit ?? 'project'), quantityUnit: kept.unit ?? 'project' as const, unitPriceMinor: null, unitPriceLabel: 'not-set' as const, defaultQuantity: '1' },
       }));
-      view.blueprint.source = by;
+      view.blueprint.source = (shown.oneLiner && view.blueprint.oneLiner.by === 'owner') || (shown.customer && view.blueprint.customer.by === 'owner') ? 'owner' : by;
       view.blueprint.digest = digestOf({ ...view.blueprint, digest: '' });
       view.offerReceipts = Object.fromEntries(view.blueprint.offers.map((offer) => [offer.id, null]));
     }

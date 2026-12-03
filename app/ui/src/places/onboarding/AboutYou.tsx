@@ -72,7 +72,8 @@ const UNTICKED_SENT = 4;
 /** name (one-shot A1, row 3): the name the card shows, which the saved plan keeps with the card's offers. */
 /** The plan as kept. family: the listed field, or null for work that fits none (the plan still starts from the owner's words). */
 /** team: the proposed agents the owner did not leave out, as the engine gave them; hired once the business exists. */
-export type KeptPlan = { read: AboutReadLite & { idea: string }; countryCode: string; name: string; firstName?: string; team?: TeamCardLite[] };
+/** details: the plan's purpose and who it is for, as the card showed them (the AI's words, or the owner's over them). */
+export type KeptPlan = { read: AboutReadLite & { idea: string }; countryCode: string; name: string; firstName?: string; team?: TeamCardLite[]; details?: { oneLiner?: string; customer?: string } };
 /** What the owner had typed on step 2 when they went back to step 1 to connect an AI; it is there again when they return. */
 export type AboutDraft = { text: string; firstName: string };
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -132,6 +133,10 @@ export function AboutYou({ connected, onKeep, onMode, draft, onConnect }: {
   const [name, setName] = useState<string | null>(null);
   /** One-shot A3 (S1): the name the owner asked for in the chat; it wins over the field's name until they change it again. */
   const [ownName, setOwnName] = useState<string | null>(null);
+  /** The plan's purpose and who it is for: the AI's suggestion until the owner types over one, which a later read keeps. */
+  const [purpose, setPurpose] = useState('');
+  const [customer, setCustomer] = useState('');
+  const editedDetails = useRef({ purpose: false, customer: false });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   /** The last read failed; lastAsk is what Try again sends once more. */
@@ -201,6 +206,8 @@ export function AboutYou({ connected, onKeep, onMode, draft, onConnect }: {
 
   function took(next: AboutReadLite, follow: boolean) {
     setRead(next, follow);
+    if (!editedDetails.current.purpose) setPurpose(next.oneLiner ?? '');
+    if (!editedDetails.current.customer) setCustomer(next.customer ?? '');
     setThread((was) => [...was, { who: 'them', text: answerWords(next), ...(next.reply ? { byAi: true } : {}), ...(next.ownOffers ? { connect: true } : {}) }]);
     if (next.country && next.country.code !== countryCode && !picked.current) setCountryAsk(next.country);
     void nameFor(next, countryCode);
@@ -373,8 +380,11 @@ export function AboutYou({ connected, onKeep, onMode, draft, onConnect }: {
   /** The agents that will do each order (the engine's agents/order-agents.ts): they join when the plan is accepted, so the owner sees one team. */
   const orderAgents = read?.way ? read.orderAgents ?? [] : [];
   const keptTeam = team.filter((agent) => !left.has(agent.name));
-  const keepable = read?.idea && countryCode && !noOffer && !notPlain && planName
-    ? { read: { ...read, offers: keptOffers.length ? keptOffers : read.offers } as KeptPlan['read'], countryCode, name: planName, ...(firstName.trim() ? { firstName: firstName.trim() } : {}), ...(keptTeam.length ? { team: keptTeam } : {}) } : null;
+  // Purpose and who it is for are optional; one the owner typed is kept only as at least two characters.
+  const detailsValid = (!purpose.trim() || purpose.trim().length >= 2) && (!customer.trim() || customer.trim().length >= 2);
+  const details = { ...(purpose.trim() ? { oneLiner: purpose.trim() } : {}), ...(customer.trim() ? { customer: customer.trim() } : {}) };
+  const keepable = read?.idea && countryCode && !noOffer && !notPlain && planName && detailsValid
+    ? { read: { ...read, offers: keptOffers.length ? keptOffers : read.offers } as KeptPlan['read'], countryCode, name: planName, details, ...(firstName.trim() ? { firstName: firstName.trim() } : {}), ...(keptTeam.length ? { team: keptTeam } : {}) } : null;
   /** Why the plan cannot be kept yet, in the one place that says it: under the button. */
   const whyNot = busy || !read || keepable ? undefined
     : notPlain ? t('first-run.about.offerPlain') : typing ? (noOffer ? t('first-run.about.ownNone') : undefined) : !read.family ? t('first-run.about.pickField') : undefined;
@@ -462,6 +472,8 @@ export function AboutYou({ connected, onKeep, onMode, draft, onConnect }: {
         {!read.family && <option value="">{t('first-run.about.pick')}</option>}
         {tiles.map((tile) => <option key={tile.id} value={tile.id}>{tile.label}</option>)}
       </Select>
+      <Field label={t('first-run.about.purpose')} hint={t('first-run.about.purposeHint')} value={purpose} maxLength={160} onChange={(event) => { editedDetails.current.purpose = true; setPurpose(event.currentTarget.value); }} />
+      <Field label={t('business.fieldCustomer')} value={customer} maxLength={200} onChange={(event) => { editedDetails.current.customer = true; setCustomer(event.currentTarget.value); }} />
       {typing && (
         <>
           <p className={s.label}>{t('first-run.about.sell')}</p>
@@ -611,6 +623,7 @@ export function AboutYou({ connected, onKeep, onMode, draft, onConnect }: {
       )}
       {where}
       <div className={s.keep}>
+        <p className={s.hint}>{t('first-run.about.draftHint')}</p>
         {noOffer && !typing && <p id={noOfferId} className={s.hint}>{t('first-run.about.noOffer')}</p>}
         <Button variant="primary" size="lg" disabled={!keepable || busy} disabledReason={whyNot} aria-describedby={noOffer && !typing ? noOfferId : undefined} onClick={() => { if (keepable) onKeep(keepable); }}>{t('first-run.about.keep')}</Button>
       </div>

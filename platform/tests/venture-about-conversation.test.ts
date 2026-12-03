@@ -71,7 +71,8 @@ test('the instructions say how a follow-up is read: keep what fits, keep names, 
   assert.doesNotMatch(ABOUT_INSTRUCTIONS, /a place in reach/);
   assert.match(ABOUT_INSTRUCTIONS, /As reply write only your next most useful question, never one the owner answered, never one before\.turns shows you asked twice; null when the plan looks ready to keep\./);
   // The prompt's size budget (platform/tests/baselines/prompt-weight.json) only shrinks: these words were made room for.
-  assert.ok(ABOUT_INSTRUCTIONS.length <= 4454, String(ABOUT_INSTRUCTIONS.length));
+  // Raised by 185 for the plan's purpose and audience line, for the founder's review (docs/venture/plan-revisions.md).
+  assert.ok(ABOUT_INSTRUCTIONS.length <= 4639, String(ABOUT_INSTRUCTIONS.length));
   assert.doesNotMatch(ABOUT_INSTRUCTIONS, /—/);
 });
 

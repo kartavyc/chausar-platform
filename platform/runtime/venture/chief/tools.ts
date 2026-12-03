@@ -243,6 +243,10 @@ const plan: Tool = async (deps, ctx, state, venture) => {
   return {
     data: {
       name: outsideWords(state, venture, blueprint?.name.value ?? venture.workingName),
+      purpose: outsideWords(state, venture, blueprint?.oneLiner.value ?? venture.idea),
+      ownerIdea: outsideWords(state, venture, venture.idea),
+      audience: outsideWords(state, venture, blueprint?.customer.value ?? ''),
+      steps: (blueprint?.deliverySteps ?? []).map(step => ({ id: step.id, title: outsideWords(state, venture, step.title.value), doneBy: step.doneBy, capability: step.capability })),
       offers: (blueprint?.offers ?? []).map(offer => ({ id: offer.id, name: outsideWords(state, venture, offer.name.value), unit: offer.pricing.quantityUnit, priced: offer.pricing.unitPriceMinor !== null })),
     },
     figures,

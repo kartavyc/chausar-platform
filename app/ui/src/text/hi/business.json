@@ -1,4 +1,9 @@
 {
+  "business.editPlan": "प्लान बदलें",
+  "business.stepTitle": "कदम {number}",
+  "business.editStepsHint": "अपने काम के कदम लिखें। हर कदम कौन करता है और Chausar क्या कर सकता है, यह वैसा ही रहता है।",
+  "business.offerName": "ऑफ़र का नाम {number}",
+  "business.offerDescription": "ऑफ़र का विवरण {number}",
   "business.keep": "इस बिज़नेस को सुरक्षित रखें",
   "business.pages": "बिज़नेस के पेज",
   "business.chats": "पुरानी चैट",

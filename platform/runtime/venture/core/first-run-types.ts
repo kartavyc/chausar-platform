@@ -15,6 +15,9 @@ export type FamilyOffer = { name: string; line: string; unit?: 'project' | 'mont
 
 export type AboutFile = { name: string; included: boolean; line: string | null };
 export type AboutRead = {
+  /** Suggested purpose and audience, kept with the offers rather than replaced by the family template. */
+  oneLiner?: string;
+  customer?: string;
   /** The listed field the work fits; null when it fits none (the offers and the idea may still stand) or is not known yet. */
   family: { id: FamilyId; label: string; line: string } | null;
   /**

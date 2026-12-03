@@ -94,6 +94,27 @@ const claudeFound = (signedIn: 'yes' | 'no') => (tool: ToolLite): ToolLite => (t
 
 afterEach(() => { vi.restoreAllMocks(); });
 
+describe('first run: back to your plan', () => {
+  it('returns from profession confirmation to the same editable plan before keeping anything', async () => {
+    const { calls } = start();
+    await skipAi();
+    await press(/^Teaching and coaching/);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Creator manager' } });
+    fireEvent.change(screen.getByLabelText('What should this plan help you do?'), { target: { value: 'Manage my own creator business.' } });
+    fireEvent.change(screen.getByLabelText("Who it's for"), { target: { value: 'My audience and brand partners.' } });
+    await press('Keep this plan');
+    await press('Back to your plan');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Creator manager');
+    expect((screen.getByLabelText('What should this plan help you do?') as HTMLInputElement).value).toBe('Manage my own creator business.');
+    expect(calls.some(([method]) => method === 'workspace.create')).toBe(false);
+    await press('Keep this plan');
+    await answerSideWork();
+    await waitFor(() => expect(calls.find(([method]) => method === 'venture.blueprint.draft')?.[1]).toMatchObject({
+      shown: { name: 'Creator manager', oneLiner: 'Manage my own creator business.', customer: 'My audience and brand partners.' },
+    }));
+  });
+});
+
 describe('first run, step 1: a simple sign-in', () => {
   it('shows the title, one line and two sign-in buttons, ChatGPT the one filled button, and nothing technical', async () => {
     timeZone('Asia/Kolkata');

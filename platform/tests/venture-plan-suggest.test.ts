@@ -79,6 +79,15 @@ test('suggest: the contract names it, core owns it, it is prepare-level, app onl
   assert.equal(PURPOSE_TIER['plan-suggest'], 'main');
 });
 
+test('suggest: a creator can revise workflow wording through chat without changing capabilities', async t => {
+  const { engine } = await openBusiness(t);
+  const { blueprint } = await engine.request('venture.blueprint.get', {}) as BlueprintView;
+  const steps = blueprint.deliverySteps.map((step, index) => ({ id: step.id, title: index === 0 ? 'Plan my content and brand commitments' : step.title.value }));
+  const result = validateSuggestOutput({ ...UNCHANGED, steps }, blueprint, []);
+  assert.deepEqual(result.steps, steps);
+  assert.throws(() => validateSuggestOutput({ ...UNCHANGED, steps: [{ ...steps[0], doneBy: 'agent' }] }, blueprint, []), code('MODEL_OUTPUT_REJECTED'));
+});
+
 test('suggest: for the open business, a draft patch bound to the plan it read, each change in plain words, and nothing written', async t => {
   const { engine, since } = await openBusiness(t, [suggestEntry(SUGGESTED, [MARKER, 'vets who work night shifts'])]);
   const before = await engine.request('venture.blueprint.get', {}) as BlueprintView;
