@@ -6,6 +6,15 @@ const TOKEN = 'a'.repeat(64);
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('desktop transport', () => {
+  it('reads consent refusals from a plain envelope before crossing Electron Error serialization', async () => {
+    const bridge = {
+      request: vi.fn(),
+      requestEnvelope: vi.fn(async () => ({ ok: false as const, error: { code: 'CHAT_CONSENT_REQUIRED', message: 'Agree before sending this chat.', owner: true } })),
+    };
+    const client = createEngineClient({ bridge });
+    await expect(client.request('venture.chief.thread.send', { text: 'Help revise my plan.' })).rejects.toMatchObject({ code: 'CHAT_CONSENT_REQUIRED', owner: true });
+    expect(bridge.request).not.toHaveBeenCalled();
+  });
   it('sends requests through the preload bridge and keeps the engine code on refusals', async () => {
     const bridge: ChausarBridge = {
       request: vi.fn(async (method: string) => {

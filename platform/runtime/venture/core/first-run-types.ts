@@ -11,6 +11,9 @@ export type FamilyOffer = { name: string; line: string };
 
 export type AboutFile = { name: string; included: boolean; line: string | null };
 export type AboutRead = {
+  /** Suggested purpose and audience, kept with the offers rather than replaced by the family template. */
+  oneLiner?: string;
+  customer?: string;
   family: { id: FamilyId; label: string; line: string } | null;
   /**
    * One-shot A5 (founder answer 3a): the owner's exact profession as the AI picked it, checked against the catalogue

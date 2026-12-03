@@ -122,7 +122,8 @@ export function FirstRun({ status, onStarted, onBack, onExisting }: {
           </ol>
         </div>
         {step === 'ai' && <ConnectAi onDone={(name) => { setConnected(name); goStep('about'); }} onSkip={() => { setConnected(null); goStep('about'); }} />}
-        {step === 'about' && <AboutYou connected={connected !== null} onMode={setAboutMode} onKeep={(next) => { setPlan(next); setProfession(null); goStep('who'); }} />}
+        {step !== 'ai' && !inVault && <div hidden={step !== 'about'}><AboutYou connected={connected !== null} onMode={setAboutMode} onKeep={(next) => { setPlan(next); setProfession(null); goStep('who'); }} /></div>}
+        {!begun && !inVault && (step === 'who' || step === 'check') && <Button variant="quiet" onClick={() => goStep('about')}>{t('first-run.about.backToPlan')}</Button>}
         {step === 'who' && plan && <ProfessionPick family={plan.read.family} picked={plan.read.profession} onDone={(id) => { setProfession(id); goStep('check'); }} />}
         {step === 'check' && plan && (
           <div className={f.wrap}>
@@ -133,7 +134,7 @@ export function FirstRun({ status, onStarted, onBack, onExisting }: {
         )}
         {step === 'keep' && plan && (
           <div className={f.wrap}>
-            <Start variant="first-run" onStarted={onStarted} onBegin={setBegun} plan={{ idea: plan.read.idea, countryCode: plan.countryCode, name: plan.name, offers: plan.read.offers, by: plan.read.source === 'ai' ? 'model' : 'template', ...(plan.read.callId ? { callId: plan.read.callId } : {}) }} onKept={kept} />
+            <Start variant="first-run" onStarted={onStarted} onBegin={setBegun} plan={{ idea: plan.read.idea, countryCode: plan.countryCode, name: plan.name, offers: plan.read.offers, ...plan.details, by: plan.read.source === 'ai' ? 'model' : 'template', ...(plan.read.callId ? { callId: plan.read.callId } : {}) }} onKept={kept} />
           </div>
         )}
         {step === 'needs' && <BusinessNeeds place="first-run" onDone={() => void leave()} ask={<StartAtLogin place="first-run" onChoice={chooseLogin} />} />}

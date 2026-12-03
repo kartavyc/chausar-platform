@@ -19,6 +19,7 @@ import { useNarrow } from '../../shell/useNarrow';
 import { PageTitle } from '../../parts/PageTitle';
 import { ChatList } from './ChatList';
 import { ChiefThread } from './ChiefThread';
+import { RevisePlan } from './RevisePlan';
 import s from './Chats.module.css';
 
 /** The list reads again when Chausar answers in any chat. */
@@ -36,16 +37,17 @@ export function Place() {
   });
 
   const threadId = route.query.thread;
+  const revising = route.query.revise === 'plan';
   const newChat = route.sub === 'new';
-  const showList = !phone || (!threadId && !newChat);
-  const showThread = !phone || Boolean(threadId) || newChat;
+  const showList = !phone || (!threadId && !newChat && !revising);
+  const showThread = !phone || Boolean(threadId) || newChat || revising;
 
   return (
     <div className={s.page}>
       <PageTitle title={t('chats.title')} line={t('chats.line')} />
       <div className={s.layout} data-phone={phone ? '' : undefined}>
         {showList && <ChatList threads={threads} selected={threadId} onNew={() => askChausar('')} />}
-        {showThread && <ChiefThread threadId={threadId} ask={ask} onAskTaken={() => setAsk(null)} onListChanged={threads.reload} phone={phone} />}
+        {showThread && (revising ? <RevisePlan /> : <ChiefThread threadId={threadId} ask={ask} onAskTaken={() => setAsk(null)} onListChanged={threads.reload} phone={phone} />)}
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 // Sandbox preloads cannot import project modules; main owns the shared validator.
 contextBridge.exposeInMainWorld('chausar', Object.freeze({
+  // Error custom properties are lost across contextBridge. Carry typed refusals as plain data.
+  requestEnvelope: (method, payload = {}) => ipcRenderer.invoke('chausar:request', { method, payload }),
   request: async (method, payload = {}) => {
     const reply = await ipcRenderer.invoke('chausar:request', { method, payload });
     if (reply?.ok === true) return reply.result;

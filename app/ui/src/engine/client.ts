@@ -14,6 +14,7 @@ import { EngineError, type BackgroundStateLite, type DiagnosticsPreview, type En
 
 export interface ChausarBridge {
   request(method: string, payload?: unknown): Promise<unknown>;
+  requestEnvelope?(method: string, payload?: unknown): Promise<{ ok: true; result: unknown } | { ok: false; error: unknown }>;
   /** C5 task 32, desktop only: shows the downloaded installer, checked again first. */
   showUpdateInstaller?(kind: 'staged'): Promise<void>;
   /** C5 task 27, desktop only: what Export diagnostics would save; then that preview saved, by its id. Null when cancelled. */
@@ -229,7 +230,9 @@ export function createEngineClient(env: ClientEnv = browserEnv()): EngineClient 
 
   async function overDesktop(method: string, params: unknown): Promise<unknown> {
     try {
-      const result = await bridge!.request(method, params);
+      const envelope = bridge!.requestEnvelope ? await bridge!.requestEnvelope(method, params) : null;
+      if (envelope && !envelope.ok) throw asEngineError(envelope.error);
+      const result = envelope ? envelope.result : await bridge!.request(method, params);
       if (status.get().state === 'offline' || status.get().state === 'starting') status.set({ state: 'ok' });
       return result;
     } catch (error) {

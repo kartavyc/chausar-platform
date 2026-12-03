@@ -602,7 +602,7 @@ export interface BlueprintStepLite { id: string; title: LabelledLite<string>; do
  */
 export interface FlagshipStepLite { id: string; title: LabelledLite<string>; doneBy: 'you' | 'agent' | 'code' | 'person'; who: string }
 /** The plan About you showed: its name, its offers and who wrote them (the AI's reading, or the keywords or a tile). */
-export interface KeptShownLite { name: string; by: 'model' | 'template'; callId?: string; offers: { name: string; line: string }[] }
+export interface KeptShownLite { name: string; by: 'model' | 'template'; callId?: string; oneLiner?: string; customer?: string; offers: { name: string; line: string }[] }
 export interface BlueprintLite {
   country?: CountryLite;
   id: string; at: string; version: number; status: 'draft' | 'accepted'; source: 'model' | 'template' | 'owner'; digest: string; serviceType: ServiceType;
@@ -637,6 +637,8 @@ export interface ClientRulesLite { bannedWords?: string[]; bannedTopics?: string
 /** intake: by offer id, worked out by the engine; absent when no offer asks anything at intake. */
 export interface BlueprintViewLite { blueprint: BlueprintLite; offerReceipts: Record<string, ReceiptLite | null>; playbook?: PlaybookPick; intake?: Record<string, OfferIntakeLite>; /** W6 6C3: the profession's sourced ranges, information only. */ priceGuide?: PriceGuideView; /** C4 task 33: the owner's own price applied on Save, with its Undo row. */ decided?: { line: string; undoRowId: string } }
 export interface BlueprintPatchLite {
+  /** Wording only; the engine retains who does each step and its supported capabilities. */
+  steps?: { id: string; title: string }[];
   countryCode?: string;
   /** C5 task 13: I charge GST, on Prices (core/blueprint.ts applyTaxPatch). */
   taxRegistered?: boolean; taxRate?: string; taxId?: string | null; taxState?: string | null; sacCode?: string | null;
@@ -1755,7 +1757,7 @@ export interface WaysView {
 export interface AttachmentNote { name: string; used: boolean; line: string | null; reason: 'injection' | 'hidden' | 'error' | null }
 /** `PlanChangeView` (4J8): one change a plan suggestion makes; estimate is always false (its words hold no number). */
 export interface PlanChangeView {
-  field: 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added'; offerId: string | null;
+  field: 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added' | 'step-title'; offerId: string | null;
   before: Display; after: Display; line: Display; estimate: boolean;
 }
 /**
@@ -1796,6 +1798,8 @@ export interface BackgroundStateLite { supported: boolean; asked: boolean; start
 export interface FamilyLite { id: string; label: string; line: string }
 export interface FamilyTileLite extends FamilyLite { professions: { id: string; label: string }[] }
 export interface AboutReadLite {
+  oneLiner?: string;
+  customer?: string;
   family: FamilyLite | null;
   /** One-shot A5: the owner's exact profession as the AI picked it (a catalogue profession of that field), else null. */
   profession: { id: string; label: string } | null;
