@@ -1,3 +1,4 @@
+import { validateSuggestOutput, planChanges } from '../runtime/venture/core/suggest.ts';
 // One-shot A3 (S1 in the W6 hands-on report): the AI-written plan is the plan that is kept. Through the real engine and
 // the owner's connected AI: About you reads the owner's words, the card shows its offers and the name the owner kept,
 // and "Keep this plan" makes the business and its first plan from exactly that card. The plan page (venture.blueprint.get),
@@ -98,4 +99,26 @@ test('A3 S1: Keep this plan keeps the AI card: its name and offers reach the pla
   assert.ok(row, 'the kept plan waits on Today');
   assert.equal(row.title, 'Your plan is ready. Read it.');
   assert.equal(row.businessName, NAME);
+});
+
+
+test('a creator can keep a discovery draft before deciding what to sell, without invented template offers', async t => {
+  const { engine } = await engineFor(t);
+  await engine.request('workspace.create', { name: 'My creator plan', passphrase: PASSPHRASE, pack: 'services' });
+  await engine.request('venture.create', { idea: 'I am a creator focusing on my content and audience before choosing revenue streams.', countryCode: 'IN' });
+  await interview(engine);
+  const { blueprint } = await engine.request('venture.blueprint.draft', { useTemplate: true, shown: {
+    name: 'My creator plan', by: 'template', offers: [], approach: 'Review stream retention each week and test a stronger opening using the existing schedule.', oneLiner: 'Build a sustainable content workflow.', customer: 'My own audience.',
+  } }) as any;
+  assert.deepEqual(blueprint.offers, []);
+  assert.match(blueprint.approach.value, /stream retention/);
+  const revised = await engine.request('venture.blueprint.update', { patch: { approach: 'Protect streaming time. Review one existing stream and choose a focused retention experiment.' } }) as any;
+  assert.match(revised.blueprint.approach.value, /Protect streaming time/);
+  assert.equal(revised.blueprint.approach.by, 'owner');
+  const suggested = validateSuggestOutput({ oneLiner: blueprint.oneLiner.value, customer: blueprint.customer.value, approach: 'Use the existing stream schedule to test a clearer opening and review retention together.', addOffers: [] }, blueprint, []);
+  assert.match(planChanges(blueprint, suggested).patch.approach!, /existing stream/);
+  const view = await engine.request('venture.queue.view', { kind: 'plan', id: revised.blueprint.id }) as any;
+  assert.ok(JSON.stringify(view).includes('Protect streaming time'));
+  assert.equal(blueprint.oneLiner.value, 'Build a sustainable content workflow.');
+  assert.equal(blueprint.status, 'draft');
 });

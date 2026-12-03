@@ -218,7 +218,7 @@
 }
 
 .label {
-  color: var(--dim);
+  color: var(--fg2);
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
 }
@@ -324,4 +324,9 @@ input.name:focus-visible,
   display: block;
   font-size: var(--text-label);
   color: var(--mute);
+}
+
+.approach p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

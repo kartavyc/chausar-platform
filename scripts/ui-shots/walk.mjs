@@ -197,8 +197,14 @@ async function stepsOf(b, steps) {
   for (const step of steps ?? []) {
     if (step.press !== undefined) {
       const name = step.press;
+      for (let retry = 0; retry < 50 && !(await b.evaluate(`Boolean(${button(name, step.in ?? 'document')})`)); retry++) await sleep(100);
       await b.click(button(name, step.in ?? 'document'), `"${name}"${step.in ? ` in ${step.in}` : ''}`);
       await sleep(500);
+    } else if (step.visible) {
+      if (!(await b.evaluate(`Boolean(${button(step.visible)})`))) throw new Error(`Expected ${step.visible} to be visible`);
+    } else if (step.fill) {
+      await b.click(`document.querySelector(${JSON.stringify(step.fill.selector)})`, step.fill.selector);
+      await b.send('Input.insertText', { text: step.fill.text });
     } else if (step.business) {
       await b.click(button(switchPattern), 'the business button');
       await sleep(400);

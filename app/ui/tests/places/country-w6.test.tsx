@@ -38,9 +38,10 @@ async function aboutYou() {
 async function sendAndKeep(text: string, beforeKeep?: () => Promise<void>) {
   fireEvent.change(screen.getByRole('textbox', { name: BOX }), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  const keep = await screen.findByRole('button', { name: 'Keep this plan' });
-  await waitFor(() => expect(keep.hasAttribute('disabled')).toBe(false));
+  const action = await screen.findByRole('button', { name: /^(Keep|Review) this plan$/ });
+  await waitFor(() => expect(action.hasAttribute('disabled')).toBe(false));
   if (beforeKeep) await beforeKeep();
+  if (action.textContent === 'Review this plan') fireEvent.click(action);
   fireEvent.click(screen.getByRole('button', { name: 'Keep this plan' }));
   await answerSideWork();
 }

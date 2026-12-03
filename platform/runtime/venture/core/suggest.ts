@@ -1,3 +1,4 @@
+import { managementApproach } from './about-conversation.ts';
 // Chausar venture launcher, core (Ink v2 wave 4, package 4J8; catalogue U3, the business picker): "Add this to
 // {business}" on Start. With a business open, venture.blueprint.suggest asks that business's own AI how the plan should
 // change to take in the owner's sentence, with a dropped file as background only (core/attachment.ts, the same screen
@@ -35,13 +36,13 @@ const NO_AI = 'Connect your AI first. It suggests the change; you apply it.';
 const REJECTED = 'MODEL_OUTPUT_REJECTED';
 
 const INSTRUCTIONS = `${SUGGEST_MARKER}. Revise plan from ask; corrections replace assumptions. An influencer wanting a manager needs their own content, audience and brand deals, not an agency for other creators. `
-  + 'Rewrite oneLiner (purpose), customer (audience) and offer names/descriptions; keep ids, order and unchanged words. Never rewrite fixedOffers. Add at most one needed new service in addOffers, else []. Never write prices, fees, rates, costs, discounts or numbers, including number words. Plain words, no dashes or hype.';
+  + 'Revise the working approach when present: preserve goals, constraints and existing revenue sources; do not turn platform income into services to sell. Rewrite oneLiner (purpose), customer (audience) and offer names/descriptions; keep ids, order and unchanged words. Never rewrite fixedOffers. Add at most one needed new service in addOffers, else []. Never write prices, fees, rates, costs, discounts or numbers, including number words. Plain words, no dashes or hype.';
 const STEP_INSTRUCTIONS = ' Reword step titles only; keep ids/order. doneBy, capability and note are fixed: never imply unsupported automation.';
 const COMPOSED_LINE = ' Keep the one line summary and the customer line to twenty four words or fewer, offer names to four words or fewer and descriptions to thirty.';
 const FULL_LINE = ' The plan holds as many added offers as it can, so leave addOffers empty.';
 
 export type SuggestedOffer = { name: string; description: string; pricingModel: PricingModel };
-export type SuggestOutput = { oneLiner: string; customer: string; offers: { id: string; name: string; description: string }[]; addOffers: SuggestedOffer[]; steps?: { id: string; title: string }[] };
+export type SuggestOutput = { approach?: string; oneLiner: string; customer: string; offers: { id: string; name: string; description: string }[]; addOffers: SuggestedOffer[]; steps?: { id: string; title: string }[] };
 
 /** The offers whose words a suggestion may change: every offer that is not a flagship playbook's own. */
 function editableOffers(blueprint: BlueprintRecord): BlueprintRecord['offers'] {
@@ -58,7 +59,7 @@ function allowedTokens(venture: VentureRecord, blueprint: BlueprintRecord, words
   return copiedTokens(venture.idea, words, blueprint.oneLiner.value, blueprint.customer.value, ...blueprint.offers.flatMap(offer => [offer.name.value, offer.description.value]));
 }
 
-function schemaFor(ids: readonly string[], steps: readonly string[]): Json {
+function schemaFor(ids: readonly string[], steps: readonly string[], hasApproach: boolean): Json {
   const line = () => ({ type: 'string' });
   const schema: { [key: string]: Json } = {
     type: 'object', additionalProperties: false, required: ['oneLiner', 'customer', 'addOffers'],
@@ -73,6 +74,10 @@ function schemaFor(ids: readonly string[], steps: readonly string[]): Json {
       },
     },
   };
+  if (hasApproach) {
+    (schema.required as string[]).push('approach');
+    (schema.properties as { [key: string]: Json }).approach = line();
+  }
   if (ids.length) {
     (schema.required as string[]).splice(2, 0, 'offers');
     (schema.properties as { [key: string]: Json }).offers = {
@@ -103,7 +108,9 @@ export function validateSuggestOutput(raw: unknown, blueprint: BlueprintRecord, 
   const editable = editableOffers(blueprint);
   const composed = isComposedRecord(blueprint);
   const keys = editable.length ? ['oneLiner', 'customer', 'offers', 'addOffers'] : ['oneLiner', 'customer', 'addOffers'];
-  const body = exactPayload(raw, blueprint.flagshipSteps ? keys : [...keys, 'steps'], keys, REJECTED);
+  const allowedKeys = [...keys, ...(blueprint.approach ? ['approach'] : [])];
+  const body = exactPayload(raw, blueprint.flagshipSteps ? allowedKeys : [...allowedKeys, 'steps'], keys, REJECTED);
+  const approach = body.approach === undefined ? undefined : managementApproach(body.approach, message => { throw new ChausarError(REJECTED, message); });
   const words = (value: unknown, field: string, max: number, cap: number) => {
     const text = styledWords(value, field, max, allowed);
     noNumberWords(text, field, allowed);
@@ -144,7 +151,7 @@ export function validateSuggestOutput(raw: unknown, blueprint: BlueprintRecord, 
       return { id: blueprint.deliverySteps[index].id, title: words(step.title, 'step title', 160, 24) };
     });
   }
-  return { oneLiner, customer, offers, addOffers, ...(steps ? { steps } : {}) };
+  return { oneLiner, customer, offers, addOffers, ...(approach ? { approach } : {}), ...(steps ? { steps } : {}) };
 }
 
 /**
@@ -162,6 +169,7 @@ export function suggestTask(input: { venture: VentureRecord; blueprint: Blueprin
       ask: words,
       ownerIdea: venture.idea,
       plan: {
+        ...(blueprint.approach ? { approach: blueprint.approach.value } : {}),
         name: blueprint.name.value, serviceType: blueprint.serviceType, oneLiner: blueprint.oneLiner.value, customer: blueprint.customer.value,
         offers: editable.map(offer => ({ id: offer.id, name: offer.name.value, description: offer.description.value, pricingModel: offer.pricing.model })),
         fixedOffers: blueprint.offers.filter(offer => offer.playbookOffer).map(offer => offer.name.value),
@@ -169,10 +177,10 @@ export function suggestTask(input: { venture: VentureRecord; blueprint: Blueprin
       },
     },
     schemaName: 'venture-plan-suggest',
-    schema: schemaFor(editable.map(offer => offer.id), blueprint.flagshipSteps ? [] : blueprint.deliverySteps.map(step => step.id)),
+    schema: schemaFor(editable.map(offer => offer.id), blueprint.flagshipSteps ? [] : blueprint.deliverySteps.map(step => step.id), !!blueprint.approach),
     validate: raw => validateSuggestOutput(raw, blueprint, allowed),
     containsClientData: false,
-    maxOutputTokens: 1024,
+    maxOutputTokens: blueprint.approach ? 1800 : 1024,
   };
   return withFile(task, file);
 }
@@ -189,6 +197,10 @@ export function planChanges(blueprint: BlueprintRecord, output: SuggestOutput): 
   const differs = (before: string, after: string) => before.trim() !== after.trim();
   const change = (field: PlanChangeView['field'], offerId: string | null, before: string, after: string, line: string) =>
     changes.push({ field, offerId, before, after, line, estimate: false });
+  if (output.approach && differs(blueprint.approach?.value ?? '', output.approach)) {
+    patch.approach = output.approach;
+    change('approach', null, blueprint.approach?.value ?? '', output.approach, `Your working approach becomes: ${output.approach}`);
+  }
   if (differs(blueprint.oneLiner.value, output.oneLiner)) {
     patch.oneLiner = output.oneLiner;
     change('oneLiner', null, blueprint.oneLiner.value, output.oneLiner, `Your one line summary becomes: ${output.oneLiner}`);

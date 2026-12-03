@@ -22,10 +22,10 @@ describe('first run words (B1)', () => {
   it('after Skip, step 1 reads "No AI yet", and step 2 asks in plain words', async () => {
     start();
     await press('Skip for now: use templates');
-    expect(await screen.findByRole('heading', { level: 1, name: 'What work do you do?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What would you like help with?' })).toBeTruthy();
     expect(screen.getByText('Tell Chausar about your work, or pick a field.')).toBeTruthy();
     const steps = screen.getByRole('list', { name: 'Setup steps' });
-    expect(within(steps).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['No AI yet', '2Your work', '3Your business']);
+    expect(within(steps).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['No AI yet', '2Your work', '3Your plan']);
     expect(document.body.textContent).not.toContain('Using templates');
   });
 

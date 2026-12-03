@@ -103,17 +103,18 @@ function planView(head: Head, blueprint: BlueprintRecord): QueueItemView {
   return {
     kind: 'plan', id: blueprint.id, ...head, title: labelled(blueprint.name), line: labelled(blueprint.oneLiner),
     sections: [
+      ...(blueprint.approach ? [{ heading: 'Your working approach', lines: [labelled(blueprint.approach)] }] : []),
       { heading: 'Who it is for', lines: [labelled(blueprint.customer)] },
-      { heading: 'What you sell', lines: blueprint.offers.map(offerLine) },
+      ...(blueprint.offers.length ? [{ heading: 'What you sell', lines: blueprint.offers.map(offerLine) }] : []),
       // A flagship playbook's plan lists the steps that run, in place of the four template steps.
-      {
+      ...(blueprint.offers.length ? [{
         heading: 'How the work is done',
         lines: blueprint.flagshipSteps
           ? blueprint.flagshipSteps.map(step => `${labelled(step.title)}: ${stepDoer(step)}.`)
           : blueprint.deliverySteps.map(step => `${labelled(step.title)}: ${DONE_BY[step.doneBy] ?? step.doneBy}. ${step.note}`),
-      },
+      }] : []),
       { heading: 'What you approve', lines: blueprint.approvals.map(labelled) },
-      { heading: 'Back office', lines: [taxLine, tax.invoiceKind === 'tax-invoice' ? 'Invoices are tax invoices.' : 'Invoices are plain invoices.', ...tax.taxInvoiceMissing.map(item => `Missing for a tax invoice: ${item}.`)] },
+      ...(blueprint.offers.length ? [{ heading: 'Back office', lines: [taxLine, tax.invoiceKind === 'tax-invoice' ? 'Invoices are tax invoices.' : 'Invoices are plain invoices.', ...tax.taxInvoiceMissing.map(item => `Missing for a tax invoice: ${item}.`)] }] : []),
     ],
   };
 }

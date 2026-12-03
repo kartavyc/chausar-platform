@@ -47,6 +47,7 @@ describe('first run: "Which of these are you?" (A5)', () => {
     await press('Skip for now: use templates');
     fireEvent.change(await screen.findByRole('textbox', { name: BOX }), { target: { value: ADVOCATE } });
     await press('Send');
+    await press('Review this plan');
     await press('Keep this plan');
     expect(screen.getByRole('heading', { level: 1, name: 'Which of these are you?' })).toBeTruthy();
     const group = await who();

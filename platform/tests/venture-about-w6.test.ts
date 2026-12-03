@@ -59,7 +59,7 @@ test('the model schema is strict: listed family, offers without amounts, evidenc
   const task = aboutTask({ text: CA, file: null });
   assert.equal(task.purpose, 'decide');
   // A5: v2 adds the exact profession (its own tests are below).
-  assert.equal(task.schemaName, 'chausar-owner-about-v2');
+  assert.equal(task.schemaName, 'chausar-owner-about-v3');
   const good = { familyId: 'money-tax', professionId: 'chartered-accountant', offers: [{ name: 'Monthly books', line: 'Bank matching and bills' }], countryCode: 'IN', evidence: 'near me in India' };
   assert.deepEqual(task.validate(good), good);
   for (const bad of [
@@ -263,7 +263,7 @@ test('a resume PDF is read through the trusted PDF helper before the vault, as t
 
 test('A5: the schema offers every profession of the catalogue, or null, and the instructions ask for the exact one', () => {
   const task = aboutTask({ text: ADVOCATE, file: null });
-  assert.equal(task.schemaName, 'chausar-owner-about-v2');
+  assert.equal(task.schemaName, 'chausar-owner-about-v3');
   const property = (task.schema as any).properties.professionId;
   assert.deepEqual(property.type, ['string', 'null']);
   assert.deepEqual(property.enum, [...PROFESSIONS.map(item => item.id), null]);
@@ -316,15 +316,14 @@ test('A5: an alias in place of a listed profession id is no pick', () => {
   assert.equal(task.validate({ ...answer, professionId: 'home-chef-tiffin' }).professionId, 'home-chef-tiffin');
 });
 
-// C5 task 6: the AI's first reply after About you. Kept when it is at most two sentences of plain words; one holding a
-// digit (a figure would need a "model estimate" label) is dropped, as is a third sentence; no AI keeps no reply.
-test('the About you reply: a plain reply is kept, one with a figure or too long is dropped, the read still stands', () => {
+// Discovery replies allow useful follow-up questions; unlabelled monetary figures and links are refused.
+test('the About you reply: a conversational reply is kept, unlabelled money is refused instead of replaced by a scripted reply', () => {
   const task = aboutTask({ text: CA, file: null });
   const good = { familyId: 'money-tax', professionId: 'chartered-accountant', offers: [{ name: 'Monthly books', line: 'Bank matching and bills' }], countryCode: 'IN', evidence: 'near me in India' };
   assert.deepEqual(task.validate({ ...good, reply: 'You keep books for small shops. I set up monthly books and GST returns for you.' }),
     { ...good, reply: 'You keep books for small shops. I set up monthly books and GST returns for you.' });
-  assert.deepEqual(task.validate({ ...good, reply: 'I set up 3 offers at Rs 500.' }), good);
-  assert.deepEqual(task.validate({ ...good, reply: 'One. Two sentences here. And a third one.' }), good);
+  assert.throws(() => task.validate({ ...good, reply: 'I set up 3 offers at Rs 500.' }), { code: 'MODEL_OUTPUT_REJECTED' });
+  assert.equal(task.validate({ ...good, reply: 'One. Two sentences here. And a third one.' }).reply, 'One. Two sentences here. And a third one.');
   assert.deepEqual(task.validate({ ...good, reply: null }), good);
   assert.deepEqual(keptReply('Read more at https://example.com today.'), null);
   assert.ok(task.schema && JSON.stringify(task.schema).includes('"reply"'));

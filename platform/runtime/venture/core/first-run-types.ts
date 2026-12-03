@@ -12,6 +12,7 @@ export type FamilyOffer = { name: string; line: string };
 export type AboutFile = { name: string; included: boolean; line: string | null };
 export type AboutRead = {
   /** Suggested purpose and audience, kept with the offers rather than replaced by the family template. */
+  approach?: string;
   oneLiner?: string;
   customer?: string;
   family: { id: FamilyId; label: string; line: string } | null;
@@ -29,7 +30,7 @@ export type AboutRead = {
   /** A1 final check: the AI read's own call, when the AI read it; the kept card names it so the plan can say who wrote it. */
   callId?: string;
   file?: AboutFile;
-  /** C5 task 6: your AI's first reply after About you (at most two sentences, no digits); absent without one. */
+  /** The conversational reply; absent for a template. */
   reply?: string;
 };
 

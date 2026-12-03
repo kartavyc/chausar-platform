@@ -530,7 +530,8 @@ export type BlueprintRecord = RecordBase<'venture-blueprint'> & {
   name: Labelled<string>;
   oneLiner: Labelled<string>;
   customer: Labelled<string>;
-  offers: Offer[]; // 1 to 3
+  approach?: Labelled<string>;
+  offers: Offer[]; // zero to three initial offers
   deliverySteps: BlueprintStep[]; // 3 to 6
   approvals: Labelled<string>[]; // what the owner approves, 1 to 4
   backOffice: BackOffice;
@@ -550,6 +551,7 @@ export type BlueprintRecord = RecordBase<'venture-blueprint'> & {
 
 /** Owner edits. Every field optional; at least one required. Creates a new draft version. */
 export type BlueprintPatch = {
+  approach?: string;
   steps?: { id: string; title: string }[];
   countryCode?: CountryCode;
   name?: string;
@@ -5461,7 +5463,7 @@ export interface WaysView {
  * estimate is always false: a suggestion's words never hold a number or a price, so nothing in them is an estimate.
  */
 export type PlanChangeView = {
-  field: 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added' | 'step-title'; offerId: string | null;
+  field: 'approach' | 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added' | 'step-title'; offerId: string | null;
   before: Display; after: Display; line: Display; estimate: boolean;
 };
 /**
@@ -6755,7 +6757,7 @@ export type VenturePayloads = {
   'venture.interview.next': { useTemplate?: boolean };
   'venture.interview.answer': { questionId: string; answer: InterviewAnswer };
   /** shown (review of A1, row 3): the plan About you showed, kept on the first template draft; by is who wrote its words. */
-  'venture.blueprint.draft': { useTemplate?: boolean; shown?: { name: string; by: 'model' | 'template'; callId?: string; offers: { name: string; line: string }[] } };
+  'venture.blueprint.draft': { useTemplate?: boolean; shown?: { name: string; by: 'model' | 'template'; callId?: string; approach?: string; oneLiner?: string; customer?: string; offers: { name: string; line: string }[] } };
   'venture.blueprint.get': Empty;
   /** basedOn (4J8): refused APPROVAL_STALE unless the newest plan is still this one, as a suggestion read it. */
   'venture.blueprint.update': { patch: BlueprintPatch; basedOn?: { blueprintId: string; digest: string }; ownerSave?: true };

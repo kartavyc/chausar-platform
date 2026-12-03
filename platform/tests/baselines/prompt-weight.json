@@ -1,8 +1,8 @@
 {
   "about": {
-    "instructionChars": 1575,
+    "instructionChars": 4424,
     "inputChars": 6224,
-    "schemaChars": 1882
+    "schemaChars": 1963
   },
   "country-suggestion": {
     "instructionChars": 643,
@@ -35,14 +35,14 @@
     "schemaChars": 4147
   },
   "plan-suggest": {
-    "instructionChars": 822,
+    "instructionChars": 781,
     "inputChars": 503,
-    "schemaChars": 1107
+    "schemaChars": 881
   },
   "plan-suggest-repair": {
-    "instructionChars": 950,
+    "instructionChars": 909,
     "inputChars": 590,
-    "schemaChars": 1107
+    "schemaChars": 881
   },
   "brief": {
     "instructionChars": 257,

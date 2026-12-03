@@ -28,7 +28,7 @@ describe('About you: the first reply', () => {
     start(engine);
     await press('Use Codex');
     const chat = await tell();
-    const reply = await within(chat).findByText('You work in Money and tax. I suggested offers to start; change any of them on the right.');
+    const reply = await within(chat).findByText('We can build a working plan together. What outcome matters most, and what is getting in the way today?');
     expect(reply.closest('[data-by="ai"]')).not.toBeNull();
     expect(within(chat).getByText('Your AI')).toBeTruthy();
     expect(within(chat).queryByText(/Here is a first plan/)).toBeNull();

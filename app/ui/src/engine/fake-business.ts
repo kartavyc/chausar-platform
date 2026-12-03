@@ -1,3 +1,4 @@
+import { managementApproach } from '../../../../platform/runtime/venture/core/about-conversation';
 import { countryProfile } from '../../../../platform/runtime/venture/core/countries';
 import { exportFileName } from '../../../../platform/runtime/workspace-custody-contracts';
 import { currencyMinorDigits, decimalMinor } from '../../../../platform/runtime/currency';
@@ -517,6 +518,7 @@ export class FakeBusinessDesk {
     }
     if (patch.name !== undefined) next.name = told(text(patch.name, 60, 'The name'));
     if (patch.oneLiner !== undefined) next.oneLiner = told(text(patch.oneLiner, 160, 'The one line'));
+    if (patch.approach !== undefined) next.approach = told(managementApproach(patch.approach, message => { throw invalid(message); }));
     if (patch.customer !== undefined) next.customer = told(text(patch.customer, 200, "Who it's for"));
     if (patch.steps !== undefined) {
       if (next.flagshipSteps) throw invalid('This work plan has fixed steps. Edit its offers and audience instead.');
@@ -599,7 +601,7 @@ export class FakeBusinessDesk {
     }
     // One-shot A1 (row 3), as core/blueprint.ts: words the owner wrote make the plan theirs; a price changes no words.
     const offerWords = Array.isArray(patch.offers) && (patch.offers as Record<string, unknown>[]).some((change) => change && (change.name !== undefined || change.description !== undefined));
-    if (patch.name !== undefined || patch.oneLiner !== undefined || patch.customer !== undefined || patch.steps !== undefined || offerWords || patch.addOffer !== undefined) next.source = 'owner';
+    if (patch.approach !== undefined || patch.name !== undefined || patch.oneLiner !== undefined || patch.customer !== undefined || patch.steps !== undefined || offerWords || patch.addOffer !== undefined) next.source = 'owner';
     next.digest = this.host.digest({ ...next, digest: '' });
     if (country.code !== beforeCountry.code) for (const offer of next.offers) delete this.prices[`${biz}:${offer.id}`];
     for (const [offerId, display] of Object.entries(typedPrices)) this.prices[`${biz}:${offerId}`] = display;
