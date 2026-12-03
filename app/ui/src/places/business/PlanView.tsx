@@ -68,9 +68,10 @@ export function PlanView() {
         </Tile>
         <Setup />
       </div>
-      <Offers view={view} />
-      <div className={s.split}>
-        <TileSection title={t('business.steps')}>
+      {bp.approach && <TileSection title={t('business.approach')}><p className={s.workingApproach} data-content="">{bp.approach.value}</p><LabelTag line={bp.approach} /></TileSection>}
+      {bp.offers.length > 0 && <Offers view={view} />}
+      <div className={bp.offers.length ? s.split : s.column}>
+        {bp.offers.length > 0 && <TileSection title={t('business.steps')}>
           {bp.flagshipSteps ? (
             // A flagship playbook's plan lists the steps that run on every order, in its own words, and who does each.
             <ol className={s.flow}>
@@ -98,7 +99,7 @@ export function PlanView() {
               </Fold>
             </>
           )}
-        </TileSection>
+        </TileSection>}
         <div className={s.column}>
           <TileSection title={t('business.approvals')}>
             <ul className={s.checks}>
@@ -107,7 +108,7 @@ export function PlanView() {
               ))}
             </ul>
           </TileSection>
-          <BackOffice plan={bp} />
+          {bp.offers.length > 0 && <BackOffice plan={bp} />}
         </div>
       </div>
       <RulesSection />
@@ -250,6 +251,7 @@ function ChangeForm({ plan: initialPlan, onDone, onCancel }: { plan: BlueprintLi
   const countryId = useId();
   const [name, setName] = useState(plan.name.value);
   const [oneLiner, setOneLiner] = useState(plan.oneLiner.value);
+  const [approach, setApproach] = useState(plan.approach?.value ?? '');
   const [customer, setCustomer] = useState(plan.customer.value);
   const [offers, setOffers] = useState(plan.offers.map(offer => ({ id: offer.id, name: offer.name.value, description: offer.description.value })));
   const [steps, setSteps] = useState(plan.deliverySteps.map(step => ({ id: step.id, title: step.title.value })));
@@ -266,6 +268,7 @@ function ChangeForm({ plan: initialPlan, onDone, onCancel }: { plan: BlueprintLi
     if (name.trim() && name.trim() !== plan.name.value) patch.name = name.trim();
     if (oneLiner.trim() && oneLiner.trim() !== plan.oneLiner.value) patch.oneLiner = oneLiner.trim();
     if (customer.trim() && customer.trim() !== plan.customer.value) patch.customer = customer.trim();
+    if (approach.trim() && approach.trim() !== plan.approach?.value) patch.approach = approach.trim();
     const offerChanges = offers.filter(offer => !takeOut.includes(offer.id)).flatMap(offer => {
       const was = plan.offers.find(item => item.id === offer.id)!;
       const change: NonNullable<BlueprintPatchLite['offers']>[number] = { id: offer.id };
@@ -303,6 +306,7 @@ function ChangeForm({ plan: initialPlan, onDone, onCancel }: { plan: BlueprintLi
       <Field label={t('business.fieldName')} value={name} maxLength={60} onChange={(event) => setName(event.currentTarget.value)} />
       <Field label={t('business.fieldOneLiner')} value={oneLiner} maxLength={160} onChange={(event) => setOneLiner(event.currentTarget.value)} />
       <Field multiline label={t('business.fieldCustomer')} value={customer} maxLength={200} rows={2} onChange={(event) => setCustomer(event.currentTarget.value)} />
+      <Field multiline label={t('business.approach')} value={approach} minLength={10} maxLength={1600} rows={5} onChange={event => setApproach(event.currentTarget.value)} />
       {/* C4 task 1: the offers; one the owner added can be taken out (the plan's own stay), and a new one added. */}
       <fieldset className={cx(fields.field, s.editGroup)}>
         <legend className={fields.label}>{t('business.offers')}</legend>

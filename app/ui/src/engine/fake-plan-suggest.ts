@@ -66,8 +66,8 @@ export function fakePlanSuggest(host: W4DeskHost, p: Record<string, unknown>): P
   ];
   return {
     basedOn: { blueprintId: plan.id, digest: plan.digest },
-    patch: { oneLiner, customer },
-    changes,
+    patch: { oneLiner, customer, ...(plan.approach ? { approach: `${plan.approach.value} Review the next experiment before expanding the schedule.` } : {}) },
+    changes: [...changes, ...(plan.approach ? [{ field: 'approach' as const, offerId: null, before: plan.approach.value, after: `${plan.approach.value} Review the next experiment before expanding the schedule.`, line: 'Review the next experiment before expanding the schedule.', estimate: false }] : [])],
     ...(attachment ? { attachment } : {}),
     left: LEFT,
     line: `${changes.length} changes to your plan. Nothing changes until you apply them.`,

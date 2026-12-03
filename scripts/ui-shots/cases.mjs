@@ -14,7 +14,15 @@
 //   widths    [1280, 390] unless said
 //   note      what the comparison looks at (the walk table in WALK.md)
 
+const discoverySteps = [
+  { press: 'Use Codex' },
+  { fill: { selector: 'textarea', text: 'I am a video editor and streamer managing my own content, audience and platform income. Help me protect streaming time and improve retention.' } },
+  { press: 'Send' },
+];
 export const PLACES = [
+  { id: 'discovery-draft', path: '?fresh&ai-ready#/today', steps: discoverySteps, note: 'Conversational onboarding with a separate working approach and explicit review' },
+  { id: 'discovery-followup', path: '?fresh&ai-ready#/today', steps: [...discoverySteps, { fill: { selector: 'textarea', text: 'Editing' } }, { press: 'Send' }], note: 'A short answer continues the conversation with the draft visible' },
+  { id: 'discovery-review', path: '?fresh&ai-ready#/today', steps: [...discoverySteps, { press: 'Review this plan' }, { visible: 'Keep discussing' }], note: 'Review with an explicit Keep discussing path before keeping the plan' },
   { id: 'plan-editing', path: '#/business/plan?edit=1', note: 'Direct plan editing, including existing offer descriptions' },
   { id: 'plan-revision-chat', path: '#/chats?revise=plan', note: 'Chat-based plan revisions before the owner applies a suggestion' },
   { id: 'ca-working', path: '#/today', steps: [{business:'Ledgerline'},{hash:'#/work'},{unfold:true}], note:'5C2 typed CA working forms and exact local approvals' },

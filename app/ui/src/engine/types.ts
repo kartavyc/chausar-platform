@@ -1,3 +1,4 @@
+import type { AboutContext } from '../../../../platform/runtime/venture/core/about-conversation';
 /**
  * The engine contract the UI builds to. The first block is the shared contract from
  * chausar-private/docs/superpowers/plans/2026-10-21-chausar-frontend-ink.md ("Shared contract"), verbatim; the engine side lives in
@@ -602,10 +603,11 @@ export interface BlueprintStepLite { id: string; title: LabelledLite<string>; do
  */
 export interface FlagshipStepLite { id: string; title: LabelledLite<string>; doneBy: 'you' | 'agent' | 'code' | 'person'; who: string }
 /** The plan About you showed: its name, its offers and who wrote them (the AI's reading, or the keywords or a tile). */
-export interface KeptShownLite { name: string; by: 'model' | 'template'; callId?: string; oneLiner?: string; customer?: string; offers: { name: string; line: string }[] }
+export interface KeptShownLite { approach?: string; name: string; by: 'model' | 'template'; callId?: string; oneLiner?: string; customer?: string; offers: { name: string; line: string }[] }
 export interface BlueprintLite {
   country?: CountryLite;
   id: string; at: string; version: number; status: 'draft' | 'accepted'; source: 'model' | 'template' | 'owner'; digest: string; serviceType: ServiceType;
+  approach?: LabelledLite<string>;
   name: LabelledLite<string>; oneLiner: LabelledLite<string>; customer: LabelledLite<string>;
   offers: OfferLite[]; deliverySteps: BlueprintStepLite[]; approvals: LabelledLite<string>[];
   backOffice: {
@@ -637,6 +639,7 @@ export interface ClientRulesLite { bannedWords?: string[]; bannedTopics?: string
 /** intake: by offer id, worked out by the engine; absent when no offer asks anything at intake. */
 export interface BlueprintViewLite { blueprint: BlueprintLite; offerReceipts: Record<string, ReceiptLite | null>; playbook?: PlaybookPick; intake?: Record<string, OfferIntakeLite>; /** W6 6C3: the profession's sourced ranges, information only. */ priceGuide?: PriceGuideView; /** C4 task 33: the owner's own price applied on Save, with its Undo row. */ decided?: { line: string; undoRowId: string } }
 export interface BlueprintPatchLite {
+  approach?: string;
   /** Wording only; the engine retains who does each step and its supported capabilities. */
   steps?: { id: string; title: string }[];
   countryCode?: string;
@@ -1757,7 +1760,7 @@ export interface WaysView {
 export interface AttachmentNote { name: string; used: boolean; line: string | null; reason: 'injection' | 'hidden' | 'error' | null }
 /** `PlanChangeView` (4J8): one change a plan suggestion makes; estimate is always false (its words hold no number). */
 export interface PlanChangeView {
-  field: 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added' | 'step-title'; offerId: string | null;
+  field: 'approach' | 'oneLiner' | 'customer' | 'offer-name' | 'offer-description' | 'offer-added' | 'step-title'; offerId: string | null;
   before: Display; after: Display; line: Display; estimate: boolean;
 }
 /**
@@ -1798,6 +1801,7 @@ export interface BackgroundStateLite { supported: boolean; asked: boolean; start
 export interface FamilyLite { id: string; label: string; line: string }
 export interface FamilyTileLite extends FamilyLite { professions: { id: string; label: string }[] }
 export interface AboutReadLite {
+  approach?: string;
   oneLiner?: string;
   customer?: string;
   family: FamilyLite | null;
@@ -2602,7 +2606,7 @@ export interface EngineMethods {
   'venture.events.relay.set': { params: { address: string | null }; result: EventsViewLite };
   'venture.events.calKey.set': { params: { key: string | null }; result: EventsViewLite };
   'venture.agents.hire.duties': { params: { agent: string; duties: string[] }; result: HireViewLite };
-  'venture.about.read': { params: { text?: string; attachment?: { name: string; kind: 'resume-pdf' | 'linkedin-zip'; contentBase64: string } }; result: AboutReadLite };
+  'venture.about.read': { params: AboutContext & { text?: string; attachment?: { name: string; kind: 'resume-pdf' | 'linkedin-zip'; contentBase64: string } }; result: AboutReadLite };
   'venture.about.pick': { params: { familyId: string; text?: string }; result: AboutReadLite };
   'venture.about.families': { params: Record<string, never>; result: { families: FamilyTileLite[] } };
   'venture.needs.list': { params: Record<string, never>; result: NeedsListLite };

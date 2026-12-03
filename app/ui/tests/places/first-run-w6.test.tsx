@@ -67,7 +67,7 @@ describe('first run, step 1: Connect your AI', () => {
     expect(screen.getByRole('button', { name: 'Sign in with Codex' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add a key' })).toBeTruthy();
     const steps = screen.getByRole('list', { name: 'Setup steps' });
-    expect(within(steps).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Connect your AI', '2Your work', '3Your business']);
+    expect(within(steps).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Connect your AI', '2Your work', '3Your plan']);
   });
 
   it("starts Codex's own sign-in and shows its code and link, then uses the signed-in Codex", async () => {
@@ -81,7 +81,7 @@ describe('first run, step 1: Connect your AI', () => {
     expect(await screen.findByText('Signed in', {}, { timeout: 8000 })).toBeTruthy();
     await press('Use Codex');
     expect(calls.some(([method, params]) => method === 'venture.ai.connect' && params.presetId === 'codex-cli' && typeof params.consentDigest === 'string')).toBe(true);
-    expect(await screen.findByRole('heading', { level: 1, name: 'What work do you do?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What would you like help with?' })).toBeTruthy();
     expect(screen.getByText('Connected: ChatGPT plan')).toBeTruthy();
     // C1 task 11: step 1 reads "Your AI" with its check; what was connected is its title and its words for screen readers.
     const first = within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem')[0]!;
@@ -173,7 +173,7 @@ describe('first run, step 2: About you, A that becomes B', () => {
     timeZone('Asia/Kolkata');
     start();
     await skipAi();
-    expect(await screen.findByRole('heading', { level: 1, name: 'What work do you do?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What would you like help with?' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Tell Chausar about your work' })).toBeTruthy();
     expect(await screen.findByText('India, from your time zone')).toBeTruthy();
     expect(await screen.findByRole('button', { name: /^Money and tax/ })).toBeTruthy();
@@ -203,7 +203,7 @@ describe('first run, step 2: About you, A that becomes B', () => {
     expect(within(preview).getByText('Monthly books')).toBeTruthy();
     expect(preview.textContent).not.toMatch(/₹|\d/);
     await press('Back to fields');
-    expect(await screen.findByRole('heading', { level: 1, name: 'What work do you do?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What would you like help with?' })).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Tell Chausar about your work' }) as HTMLTextAreaElement).value).toBe(CA);
   });
 
@@ -260,7 +260,7 @@ describe('first run, step 2: About you, A that becomes B', () => {
     await act(async () => { fireEvent.change(within(preview).getByRole('combobox', { name: 'Field' }), { target: { value: 'creative' } }); });
     expect(await within(preview).findByText('Video edits')).toBeTruthy();
     await press('Back to fields');
-    expect(await screen.findByRole('heading', { level: 1, name: 'What work do you do?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What would you like help with?' })).toBeTruthy();
   });
 });
 
@@ -378,7 +378,7 @@ describe('first run: buttons that say why (B4)', () => {
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('Keep this plan says to pick a field when the AI could not tell it', async () => {
+  it('Review this plan says to pick a field when the AI could not tell it', async () => {
     const fake = createFakeClient(new FakeEngine({ fresh: true }));
     const read = { family: null, offers: [], country: null, evidence: null, idea: null, source: 'ai' as const };
     const client: EngineClient = { ...fake, request: ((method: string, params?: Record<string, unknown>) => (method === 'venture.about.read' ? Promise.resolve(structuredClone(read)) : fake.request(method as never, params as never))) as EngineClient['request'] };
@@ -387,7 +387,7 @@ describe('first run: buttons that say why (B4)', () => {
     await skipAi();
     fireEvent.change(await screen.findByRole('textbox', { name: 'Tell Chausar about your work' }), { target: { value: CA } });
     await press('Send');
-    const keep = await screen.findByRole('button', { name: 'Keep this plan', description: 'Pick a field first' });
+    const keep = await screen.findByRole('button', { name: 'Review this plan', description: 'Pick a field first' });
     expect((keep as HTMLButtonElement).disabled).toBe(true);
   });
 });
@@ -414,6 +414,7 @@ describe('one-shot A1 row 3: the plan saved is the plan shown', () => {
     expect(await screen.findByText('Birthday party photography')).toBeTruthy();
     // C4 task 1: the name is a field now, holding the suggested name.
     const shownName = await waitFor(() => { const value = (document.querySelector('[data-plan-name]') as HTMLInputElement).value; expect(value.length).toBeGreaterThan(0); return value; });
+    await press('Review this plan');
     const keep = await screen.findByRole('button', { name: 'Keep this plan' });
     await waitFor(() => expect(keep.hasAttribute('disabled')).toBe(false));
     await act(async () => { fireEvent.click(keep); });
@@ -504,7 +505,7 @@ describe('first run: ways on after a Codex failure, and the services count (C4 t
     expect(within(card).getByRole('button', { name: 'Continue with templates' })).toBeTruthy();
     await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Use Claude Code instead' })); });
     expect(calls.some(([method, params]) => method === 'venture.ai.connect' && params.presetId === 'claude-code-cli')).toBe(true);
-    expect(await screen.findByRole('heading', { level: 1, name: 'What work do you do?' }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What would you like help with?' }, { timeout: 4000 })).toBeTruthy();
   });
 
   it('with Claude Code absent: two ways on', async () => {
@@ -513,7 +514,7 @@ describe('first run: ways on after a Codex failure, and the services count (C4 t
     expect(within(card).getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(within(card).queryByRole('button', { name: 'Use Claude Code instead' })).toBeNull();
     await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Continue with templates' })); });
-    expect(await screen.findByRole('heading', { level: 1, name: 'What work do you do?' }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What would you like help with?' }, { timeout: 4000 })).toBeTruthy();
   });
 
   it('the services step says how many are set up, and skipping one sets none up', async () => {

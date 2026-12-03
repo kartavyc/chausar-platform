@@ -1,3 +1,4 @@
+import type { AboutContext } from './core/about-conversation.ts';
 // Chausar venture launcher: onboarding v2 contracts. Connect an AI first, one open box, a plan composed from a checked
 // library of blocks and drawn through a fixed view registry. The AI picks and writes words; code checks and draws.
 // Erasable TypeScript only (Node type stripping). Created first by P-engine; P-renderer and P-e2e-docs import it and
@@ -358,7 +359,7 @@ export type OnboardingPayloads = {
   'venture.ai.tools': Record<string, never>;
   'venture.ai.login.start': { cli: 'codex' | 'claude-code' };
   'venture.ai.login.cancel': { cli: 'codex' | 'claude-code' };
-  'venture.about.read': { text?: string; attachment?: { name: string; kind: 'resume-pdf' | 'linkedin-zip'; contentBase64: string } };
+  'venture.about.read': AboutContext & { text?: string; attachment?: { name: string; kind: 'resume-pdf' | 'linkedin-zip'; contentBase64: string } };
   'venture.about.pick': { familyId: FamilyId; text?: string };
   'venture.about.families': Record<string, never>;
 };

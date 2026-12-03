@@ -1,4 +1,5 @@
 {
+  "business.approach": "Your working approach",
   "business.editPlan": "Edit plan",
   "business.stepTitle": "Step {number}",
   "business.editStepsHint": "Describe your workflow. Who does each step and what Chausar can do stay the same.",

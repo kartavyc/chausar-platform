@@ -1,3 +1,4 @@
+import { aboutContext, type AboutContext } from '../../../../../platform/runtime/venture/core/about-conversation';
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { useT } from '../../text';
 import { useEngine, useResource } from '../../engine/context';
@@ -34,7 +35,7 @@ const CARD_OFFERS_MAX = 3;
 const ASKS_RENAME = /\b(?:(?:call|name)\s+(?:it|this|the business|my business|this business)|rename)\b/i;
 const rowsOf = (next: AboutReadLite): OfferRow[] => next.offers.map((offer, index) => ({ key: index, name: offer.name, line: offer.line ?? '', kept: true, editing: false }));
 /** name (one-shot A1, row 3): the name the card shows, which the saved plan keeps with the card's offers. */
-export type KeptPlan = { read: AboutReadLite & { idea: string; family: NonNullable<AboutReadLite['family']> }; countryCode: string; name: string; firstName?: string; details?: { oneLiner?: string; customer?: string } };
+export type KeptPlan = { read: AboutReadLite & { idea: string; family: NonNullable<AboutReadLite['family']> }; countryCode: string; name: string; firstName?: string; details?: { approach?: string; oneLiner?: string; customer?: string } };
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
@@ -85,7 +86,7 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
   const [problem, setProblem] = useState<string | null>(null);
   /** The last read failed; lastAsk is what Try again sends once more. */
   const [failed, setFailed] = useState(false);
-  const lastAsk = useRef<{ text?: string; attachment?: AboutFile } | null>(null);
+  const lastAsk = useRef<(AboutContext & { text?: string; attachment?: AboutFile }) | null>(null);
   const [boxWrong, setBoxWrong] = useState(false);
   const [countries, setCountries] = useState<CountryLite[]>([]);
   const [countryCode, setCountryCode] = useState<string | null>(null);
@@ -130,7 +131,7 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
     void nameFor(next, countryCode);
   }
 
-  async function ask(params: { text?: string; attachment?: AboutFile }) {
+  async function ask(params: AboutContext & { text?: string; attachment?: AboutFile }) {
     setBusy(true); setProblem(null); setFailed(false);
     lastAsk.current = params;
     try { took(await client.request('venture.about.read', params)); }
@@ -165,7 +166,7 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
     // A3 review (L2): what the message asks after the name ("and add wedding shoots too") still goes to the AI.
     const renamed = read ? renameIn(more) : null;
     // C4 task 1 (146.w1): asked to rename in words code cannot read: one fixed line, and the AI is not asked.
-    if (read && !renamed && ASKS_RENAME.test(more)) {
+    if (read && read.source !== 'ai' && !renamed && ASKS_RENAME.test(more)) {
       setReply('');
       setThread((was) => [...was, { who: 'me', text: more }, { who: 'them', text: t('first-run.about.renameHere') }]);
       return;
@@ -177,12 +178,26 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
       if (!renamed.rest) return;
     }
     const asked = renamed ? cleanSentence(renamed.rest) : more;
-    const combined = cleanSentence(`${said}\n${asked}`);
-    if (sentenceProblem(combined)) { setProblem(t(sentenceProblem(combined)!)); return; }
-    setSaid(combined);
+    if (asked.length > OPEN_BOX.max) { setProblem(t('onboarding.tooLong')); return; }
+    const context: AboutContext = {
+      conversation: thread.filter(bubble => !bubble.failed).map(bubble => ({ role: bubble.who === 'me' ? 'user' : 'assistant', text: bubble.text })),
+      ...(read ? { draft: {
+        ...(read.family ? { familyId: read.family.id } : {}),
+        ...((ownName ?? name)?.trim() ? { name: (ownName ?? name)!.trim() } : {}),
+        ...(read.idea ? { idea: read.idea } : {}),
+        ...(purpose.trim() ? { oneLiner: purpose.trim() } : {}),
+        ...(customer.trim() ? { customer: customer.trim() } : {}),
+        ...(read.approach ? { approach: read.approach } : {}),
+        offers: keptOffers,
+      } } : {}),
+    };
+    try { aboutContext(context, message => { throw new Error(message); }); }
+    catch (error) { setProblem(messageOf(error)); return; }
+    // Edits are in the next request, so a subsequent conversational correction can update them too.
+    editedDetails.current = { purpose: false, customer: false };
     setReply('');
     if (!renamed) setThread((was) => [...was, { who: 'me', text: more }]);
-    void ask({ text: combined });
+    void ask({ text: asked, ...context });
   }
 
   /** A tile: straight to the plan in A, or a correction of the field in B. No AI either way. */
@@ -191,8 +206,9 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
     try {
       const words = cleanSentence(said || text);
       const next = await client.request('venture.about.pick', { familyId, ...(words ? { text: words } : {}) });
-      setRead(next);
-      void nameFor(next, countryCode);
+      const kept = read?.source === 'ai' ? { ...read, family: next.family, profession: next.profession } : next;
+      setRead(kept);
+      void nameFor(kept, countryCode);
       setMode(keep);
     } catch (error) { setProblem(messageOf(error)); }
     finally { setBusy(false); }
@@ -222,11 +238,9 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
 
   // C4 task 1: the plan keeps the offers still ticked, with the owner's renames and additions.
   const keptOffers = rows.filter((row) => row.kept && row.name.trim().length >= 2).map((row) => ({ name: row.name.trim(), line: row.line.trim() }));
-  const noOffer = read !== null && read.offers.length > 0 && keptOffers.length === 0;
   const detailsValid = (!purpose.trim() || purpose.trim().length >= 2) && (!customer.trim() || customer.trim().length >= 2);
-  const keepable = read?.family && read.idea && countryCode && !noOffer && detailsValid
-    ? { read: { ...read, offers: keptOffers.length ? keptOffers : read.offers } as KeptPlan['read'], countryCode, name: (ownName ?? name ?? read.family.label).trim(), details: { ...(purpose.trim() ? { oneLiner: purpose.trim() } : {}), ...(customer.trim() ? { customer: customer.trim() } : {}) }, ...(firstName.trim() ? { firstName: firstName.trim() } : {}) } : null;
-  const noOfferId = `${fieldId}-none`;
+  const keepable = read?.family && read.idea && countryCode && detailsValid
+    ? { read: { ...read, offers: keptOffers } as KeptPlan['read'], countryCode, name: (ownName ?? name ?? read.family.label).trim(), details: { ...(read.approach ? { approach: read.approach } : {}), ...(purpose.trim() ? { oneLiner: purpose.trim() } : {}), ...(customer.trim() ? { customer: customer.trim() } : {}) }, ...(firstName.trim() ? { firstName: firstName.trim() } : {}) } : null;
 
   function change(key: number, next: Partial<OfferRow>) { setRows((was) => was.map((row) => (row.key === key ? { ...row, ...next } : row))); }
   function renameRow(key: number, value: string) { const words = value.trim(); change(key, words.length >= 2 ? { name: words, editing: false } : { editing: false }); }
@@ -271,11 +285,11 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
   const preview = mode !== 'a' && (
     <Tile as="section" span={mode === 'plan' ? 12 : 5} label={t('first-run.about.preview')} className={mode === 'b' ? `${s.preview} ${s.slide}` : s.preview} card>
       <div className={s.previewHead}>
-        <h2 className={s.chatTitle}>{t('first-run.about.business')}</h2>
+        <h2 className={s.chatTitle}>{t(mode === 'b' ? 'first-run.about.workingDraft' : 'first-run.about.business')}</h2>
         {/* B3: only while a read is on its way. */}
         {mode === 'b' && busy && <Chip tone="working">{t('first-run.about.updating')}</Chip>}
         {mode === 'b' && stopped && <Chip tone="idle">{t('first-run.about.stopped')}</Chip>}
-        {mode === 'plan' && <Button variant="quiet" onClick={() => setMode('a')}>{t('first-run.about.back')}</Button>}
+        {mode === 'plan' && <Button variant="quiet" onClick={() => setMode(thread.length ? 'b' : 'a')}>{t(thread.length ? 'first-run.about.discuss' : 'first-run.about.back')}</Button>}
       </div>
       {read ? planOf(read) : stopped ? null : <p className={s.hint}>{t('first-run.about.reading')}</p>}
       {mode === 'plan' && problem && <InlineError>{problem}</InlineError>}
@@ -298,7 +312,8 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
       </Select>
       <Field label={t('first-run.about.purpose')} hint={t('first-run.about.purposeHint')} value={purpose} maxLength={160} onChange={event => { editedDetails.current.purpose = true; setPurpose(event.currentTarget.value); }} />
       <Field label={t('business.fieldCustomer')} value={customer} maxLength={200} onChange={event => { editedDetails.current.customer = true; setCustomer(event.currentTarget.value); }} />
-      {read.offers.length > 0 && (
+      {read.approach && <section className={s.approach}><h3 className={s.label}>{t('first-run.about.approach')}</h3><p data-content="">{read.approach}</p></section>}
+      {read.family && (
         <>
           <p className={s.label}>{t('first-run.about.sell')}</p>
           <ul className={s.offers}>
@@ -339,14 +354,13 @@ export function AboutYou({ connected, onKeep, onMode }: { connected: boolean; on
           {adding === null && keptOffers.length < CARD_OFFERS_MAX && (
             <Button variant="quiet" size="sm" onClick={startAdding}>{t('first-run.about.addOffer')}</Button>
           )}
-          <p className={s.hint}>{t('first-run.about.prices')}</p>
+          <p className={s.hint}>{t(keptOffers.length ? 'first-run.about.prices' : 'first-run.about.sellLater')}</p>
         </>
       )}
       {where}
       <div className={s.keep}>
         <p className={s.hint}>{t('first-run.about.draftHint')}</p>
-        {noOffer && <p id={noOfferId} className={s.hint}>{t('first-run.about.noOffer')}</p>}
-        <Button variant="primary" size="lg" disabled={!keepable || busy} disabledReason={!busy && read && !read.family ? t('first-run.about.pickField') : undefined} aria-describedby={noOffer ? noOfferId : undefined} onClick={() => { if (keepable) onKeep(keepable); }}>{t('first-run.about.keep')}</Button>
+        <Button variant="primary" size="lg" disabled={!keepable || busy} disabledReason={!busy && read && !read.family ? t('first-run.about.pickField') : undefined} onClick={() => { if (mode === 'b' && read.source === 'ai') setMode('plan'); else if (keepable) onKeep(keepable); }}>{t(mode === 'b' && read.source === 'ai' ? 'first-run.about.review' : 'first-run.about.keep')}</Button>
       </div>
     </>
     );

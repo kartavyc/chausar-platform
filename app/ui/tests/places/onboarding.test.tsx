@@ -70,7 +70,7 @@ describe('onboarding: first run', () => {
     await skipAi();
     expect(await screen.findByText('India, from your time zone')).toBeTruthy();
     expect(screen.getByText('INR')).toBeTruthy();
-    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('What work do you do?');
+    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('What would you like help with?');
   });
 
   it('lets the owner change the country, and uses "another country" for an unsupported time zone', async () => {
@@ -303,6 +303,7 @@ describe('onboarding: the plan card (C4 task 1)', () => {
     await screen.findByRole('checkbox', { name: 'Birthday party photography' }, { timeout: 4000 });
   }
   async function keepAndSave(engine: FakeEngine) {
+    await press('Review this plan');
     const keep = await screen.findByRole('button', { name: 'Keep this plan' });
     await waitFor(() => expect(keep.hasAttribute('disabled')).toBe(false));
     await act(async () => { fireEvent.click(keep); });
@@ -353,25 +354,24 @@ describe('onboarding: the plan card (C4 task 1)', () => {
     expect(plan.offers.map((offer) => offer.name.value)).toEqual(['Birthday party photography', 'Shop product photos', 'Wedding albums']);
   });
 
-  it('with no offer kept, Keep this plan is locked and says why', async () => {
+  it('with no offer kept, the owner can keep a plan without invented offers', async () => {
     timeZone('Asia/Kolkata');
-    withRead(READ3);
+    const { engine } = withRead(READ3);
     await toCard();
     for (const offer of READ3.offers) fireEvent.click(screen.getByRole('checkbox', { name: offer.name }));
-    const keep = screen.getByRole('button', { name: 'Keep this plan' });
-    expect(keep.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Keep at least one offer.')).toBeTruthy();
+    expect(screen.getByText('You can decide what to sell later.')).toBeTruthy();
+    expect((await keepAndSave(engine)).offers).toEqual([]);
   });
 
-  it('a rename asked in the chat that code cannot read gets one fixed line, and no AI read', async () => {
+  it('an open-ended naming request goes to the AI with the conversation', async () => {
     timeZone('Asia/Kolkata');
     const { reads } = withRead(READ3);
     await toCard();
     const say = screen.getByRole('textbox', { name: 'Message Chausar' });
     fireEvent.change(say, { target: { value: 'call it something nicer please' } });
     await act(async () => { fireEvent.submit(say.closest('form')!); });
-    expect(await screen.findByText("I couldn't rename it here. Type the name on the right.")).toBeTruthy();
-    expect(reads).toHaveLength(1);
+    await waitFor(() => expect(reads).toHaveLength(2));
+    expect(reads[1]).toMatchObject({ text: 'call it something nicer please' });
   });
 });
 

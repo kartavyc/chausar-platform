@@ -1,3 +1,4 @@
+import { managementApproach } from '../../../../platform/runtime/venture/core/about-conversation';
 import { FakeClientAiDefault, fakeClientAiConsent } from './fake-client-ai-consent';
 import { ownerError } from './owner-errors';
 import { INTERNAL_LINE_CODES, refusalTravel } from '../../../../platform/runtime/owner-flag';
@@ -334,6 +335,7 @@ export class FakeEngine {
     // `npm run dev:ui` can show the first run: add ?fresh to the address (and ?no-keys for a computer without
     // protected storage). Tests pass the options instead.
     const fresh = options.fresh ?? devAsks('fresh');
+    if (devAsks('ai-ready')) this.firstRun.signIn();
     this.rows = (options.queue ?? QUEUE).map((seed) => ({ ...clone(seed), digest: digestOf(seed) }));
     this.runs = clone(RUNS);
     if(options.agentProgress ?? devAsks('agent-progress')) {
@@ -654,7 +656,15 @@ export class FakeEngine {
       case 'venture.queue.decide': return this.decide(p as ParamsOf<'venture.queue.decide'>);
       case 'venture.queue.view': {
         // 5A2: a sales proposal's row reads its five sections from the kit sales desk (fake-kit-sales.ts).
-        const view = QUEUE_VIEWS.find((v) => v.kind === p.kind && v.id === p.id) ?? this.kitSales()?.view(p.kind, p.id) ?? this.posting.queueView(p.kind,p.id) ?? this.work.r5Delivery.queueView(p.kind,p.id) ?? this.work.phoneDelivery.queueView(p.kind,p.id) ?? this.work.devDelivery.queueView(p.kind,p.id) ?? this.work.careerDelivery.queueView(p.kind,p.id) ?? this.work.vaDelivery.queueView(p.kind,p.id) ?? this.work.narrationChain.queueView(p.kind,p.id) ?? this.work.youtubeServices.queueView(p.kind,p.id) ?? this.work.articleChain.queueView(p.kind,p.id) ?? this.work.socialChain.queueView(p.kind,p.id) ?? this.work.templateDraftView(this.current, this.businesses.find((b) => b.id === this.current)?.name ?? '', p.kind, p.id);
+        const plan = p.kind === 'plan' ? this.desk.blueprintFor(this.current)?.blueprint : null;
+        const managementView = plan && plan.id === p.id && plan.approach ? {
+          kind: 'plan' as const, id: plan.id, businessId: this.current, businessName: this.businesses.find(b => b.id === this.current)?.name ?? '',
+          title: plan.name.value, line: plan.oneLiner.value,
+          sections: [{ heading: 'Your working approach', lines: [plan.approach.value] }, { heading: 'Who it is for', lines: [plan.customer.value] },
+            ...(plan.offers.length ? [{ heading: 'What you sell', lines: plan.offers.map(offer => offer.name.value) }] : []),
+            { heading: 'What you approve', lines: plan.approvals.map(line => line.value) }],
+        } : undefined;
+        const view = managementView ?? QUEUE_VIEWS.find((v) => v.kind === p.kind && v.id === p.id) ?? this.kitSales()?.view(p.kind, p.id) ?? this.posting.queueView(p.kind,p.id) ?? this.work.r5Delivery.queueView(p.kind,p.id) ?? this.work.phoneDelivery.queueView(p.kind,p.id) ?? this.work.devDelivery.queueView(p.kind,p.id) ?? this.work.careerDelivery.queueView(p.kind,p.id) ?? this.work.vaDelivery.queueView(p.kind,p.id) ?? this.work.narrationChain.queueView(p.kind,p.id) ?? this.work.youtubeServices.queueView(p.kind,p.id) ?? this.work.articleChain.queueView(p.kind,p.id) ?? this.work.socialChain.queueView(p.kind,p.id) ?? this.work.templateDraftView(this.current, this.businesses.find((b) => b.id === this.current)?.name ?? '', p.kind, p.id);
         if (!view) throw new EngineError('VIEW_NOT_FOUND', 'This is not on this computer any more.');
         // 4J2: as on the engine, the rows that open this were read in their present versions (fake-4j2.ts), only when
         // the owner opened it (4J19: opened: true; a card drawing its preview leaves no mark).
@@ -1590,14 +1600,14 @@ export class FakeEngine {
   private shownOf(value: unknown): KeptShownLite | null {
     if (value === undefined) return null;
     const bad = () => new EngineError('INVALID_VENTURE_REQUEST', 'Send the required fields and nothing else.');
-    if (!value || typeof value !== 'object' || Object.keys(value).some(key => !['by', 'name', 'offers', 'callId', 'oneLiner', 'customer'].includes(key)) || !['by', 'name', 'offers'].every(key => Object.hasOwn(value, key))) throw bad();
+    if (!value || typeof value !== 'object' || Object.keys(value).some(key => !['by', 'name', 'offers', 'callId', 'oneLiner', 'customer', 'approach'].includes(key)) || !['by', 'name', 'offers'].every(key => Object.hasOwn(value, key))) throw bad();
     const body = value as Record<string, unknown>;
     if (body.by !== 'model' && body.by !== 'template') throw new EngineError('INVALID_VENTURE_REQUEST', 'Say who wrote the plan you kept: model or template.');
     // A2, as core/blueprint.ts shownOf: the call id is checked right after who wrote it, before the name and offers.
     if (body.callId !== undefined && (typeof body.callId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(body.callId))) throw new EngineError('INVALID_VENTURE_REQUEST', 'Send the id of the reading that wrote the plan.');
     const name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
     if (name.length < 2 || name.length > 60) throw new EngineError('INVALID_VENTURE_REQUEST', 'The business name must be between 2 and 60 characters.');
-    if (!Array.isArray(body.offers) || body.offers.length < 1 || body.offers.length > 3) throw new EngineError('INVALID_VENTURE_REQUEST', 'Keep one to 3 offers.');
+    if (!Array.isArray(body.offers) || body.offers.length > 3) throw new EngineError('INVALID_VENTURE_REQUEST', 'Keep up to 3 offers.');
     const offers = (body.offers as unknown[]).map((item) => {
       if (!item || typeof item !== 'object' || Object.keys(item).sort().join(',') !== 'line,name') throw bad();
       const offer = item as Record<string, unknown>;
@@ -1617,7 +1627,7 @@ export class FakeEngine {
       if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value.trim())) throw new EngineError('INVALID_VENTURE_REQUEST', `${label} contains characters Chausar cannot keep.`);
       details[key] = value.trim();
     }
-    return { name, by: body.by, ...(typeof body.callId === 'string' ? { callId: body.callId } : {}), offers, ...details };
+    return { name, by: body.by, ...(body.approach === undefined ? {} : { approach: managementApproach(body.approach, message => { throw new EngineError('INVALID_VENTURE_REQUEST', message); }) }), ...(typeof body.callId === 'string' ? { callId: body.callId } : {}), offers, ...details };
   }
 
   private draftPlan(questions: InterviewQuestionLite[], rawShown?: unknown, useTemplate = true): BlueprintViewLite {
@@ -1683,7 +1693,7 @@ export class FakeEngine {
       starterConnectorIds: [],
     };
     const templateView = { blueprint, offerReceipts: { offer_1: null, offer_2: null } };
-    const view = kit ? fakeKitPlan(kit, templateView) : fakeSocialForIdea(venture.idea) ? fakeSocialPlan(templateView) : fakeCaForIdea(venture.idea) ? fakeCaPlan(templateView) : fakeYoutubeForIdea(venture.idea)?fakeYoutubePlan(templateView,this.hosted):templateView;
+    const view: BlueprintViewLite = kit ? fakeKitPlan(kit, templateView) : fakeSocialForIdea(venture.idea) ? fakeSocialPlan(templateView) : fakeCaForIdea(venture.idea) ? fakeCaPlan(templateView) : fakeYoutubeForIdea(venture.idea)?fakeYoutubePlan(templateView,this.hosted):templateView;
     // Review of A1 (row 3), as core/blueprint.ts applyShown: exactly the card's name and offers, by who wrote them, with
     // no price and the neutral per-project unit.
     if (shown) {
@@ -1698,6 +1708,7 @@ export class FakeEngine {
       // One-shot B1 (A3 notes line 51), as applyShown: the one line from the kept offers, on the plan and its Today row.
       const line = shownLine(shown.offers.map((kept) => kept.name));
       if (line) view.blueprint.oneLiner = words(line);
+      if (shown.approach) view.blueprint.approach = by === 'model' && read?.approach === shown.approach ? words(shown.approach) : { value: shown.approach, label: 'told-by-you', by: 'owner' };
       if (shown.oneLiner) view.blueprint.oneLiner = by === 'model' && read?.oneLiner === shown.oneLiner ? words(shown.oneLiner) : { value: shown.oneLiner, label: 'told-by-you', by: 'owner' };
       if (shown.customer) view.blueprint.customer = by === 'model' && read?.customer === shown.customer ? words(shown.customer) : { value: shown.customer, label: 'told-by-you', by: 'owner' };
       const planRow = this.rows.find((row) => row.id === `q-plan-${business.id}`);
@@ -1707,7 +1718,7 @@ export class FakeEngine {
         name: words(kept.name), description: words(kept.line.length >= 2 ? kept.line : kept.name),
         pricing: { model: 'project' as const, quantityUnit: 'project' as const, unitPriceMinor: null, unitPriceLabel: 'not-set' as const, defaultQuantity: '1' },
       }));
-      view.blueprint.source = (shown.oneLiner && view.blueprint.oneLiner.by === 'owner') || (shown.customer && view.blueprint.customer.by === 'owner') ? 'owner' : by;
+      view.blueprint.source = (shown.approach && view.blueprint.approach?.by === 'owner') || (shown.oneLiner && view.blueprint.oneLiner.by === 'owner') || (shown.customer && view.blueprint.customer.by === 'owner') ? 'owner' : by;
       view.blueprint.digest = digestOf({ ...view.blueprint, digest: '' });
       view.offerReceipts = Object.fromEntries(view.blueprint.offers.map((offer) => [offer.id, null]));
     }

@@ -1,3 +1,4 @@
+import { aboutContext } from '../../../../platform/runtime/venture/core/about-conversation';
 /**
  * Wave 6 first run in the fake engine, answering as the engine does:
  *   venture.ai.tools / .login.start / .login.cancel  each tool's own sign-in (platform/runtime/venture/models/login.ts):
@@ -105,7 +106,7 @@ function familiesWithProfessions(): FamilyTileLite[] {
 }
 
 /** A1 final check and A2: one AI About you read, by its call id, with the offers it answered. */
-export type AboutCallLite = { callId: string; offers: { name: string; line: string }[]; oneLiner?: string; customer?: string };
+export type AboutCallLite = { approach?: string; callId: string; offers: { name: string; line: string }[]; oneLiner?: string; customer?: string };
 
 export class FakeFirstRun {
   private readonly host: FirstRunHost;
@@ -240,9 +241,10 @@ export class FakeFirstRun {
   takeAiReads(): AboutCallLite[] { const reads = this.aiReads; this.aiReads = []; return reads; }
 
   private read(p: Record<string, unknown>): AboutReadLite {
-    exact(p, ['text', 'attachment']);
+    exact(p, ['text', 'attachment', 'conversation', 'draft']);
+    const context = aboutContext(p, message => { throw invalid(message); });
     if (p.text === undefined && p.attachment === undefined) throw invalid('Write a few words about your work, or add your resume or LinkedIn export.');
-    const text = p.text === undefined ? '' : plain(p.text, 'What you do', 10, 2000);
+    const text = p.text === undefined ? '' : plain(p.text, 'What you do', context.conversation?.length ? 1 : 10, 2000);
     if (/linkedin\.com\//i.test(text)) throw invalid(PROFILE_LINK_WORDS);
     let fileText = '';
     let file: AboutReadLite['file'];
@@ -263,13 +265,14 @@ export class FakeFirstRun {
       } else fileText = profileText(attachment.contentBase64);
       file = { name, included: true, line: null };
     }
+    const ownerWords = [...(context.conversation ?? []).filter(turn => turn.role === 'user').map(turn => turn.text), text].join('\n');
     const status = this.host.aiStatus();
-    const familyId = keywordFamilyWith(`${text}\n${fileText}`, this.host.classify);
+    const familyId = keywordFamilyWith(`${ownerWords}\n${fileText}`, this.host.classify);
     const offers = familyId ? familyOf(familyId).offers.map((offer) => ({ ...offer })) : [];
     const idea = familyId ? familyIdeaWith(familyId, text || offers.map((offer) => offer.name).join(', '), this.host.classify) : null;
     if (status.tiers.fast.presetId === 'built-in-templates') return { family: this.family(familyId), profession: null, offers, country: null, evidence: null, idea, source: 'keywords', ...(file ? { file } : {}) };
     if (!status.tiers.fast.usable) throw new EngineError('TIER_UNAVAILABLE', status.tiers.fast.reason);
-    const source = `${text}\n${fileText}`;
+    const source = `${ownerWords}\n${fileText}`;
     const found = this.host.countries.filter((country) => country.code !== 'XX').flatMap((country) => {
       const phrase = new RegExp(`\\b(?:I (?:live|am based|work) in (?:the )?|Location: [^\\n]*)${country.name}\\b`, 'i').exec(source)?.[0];
       return phrase ? [{ country, evidence: phrase }] : [];
@@ -278,12 +281,14 @@ export class FakeFirstRun {
     // A1 final check: the AI read the owner, as the engine's draft desk records the call (handed over at venture.create).
     const callId = `modelcall_about_${this.aiReads.length + 1}`;
     const answered = familyId ? offers.slice(0, 3) : [];
-    this.aiReads.push({ callId, offers: answered.map((offer) => ({ name: offer.name, line: offer.line })) });
+    const approach = context.draft?.approach ?? 'Choose a priority, understand the current workflow, and try a manageable first step. Connections and handoffs still need to be checked.';
+    this.aiReads.push({ callId, approach, offers: answered.map((offer) => ({ name: offer.name, line: offer.line })) });
     return {
       family: this.family(familyId), profession: professionPick(familyId, source), offers: answered, country: country ? { ...country.country } : null, evidence: country?.evidence ?? null,
-      idea: familyId && text ? text : idea, source: 'ai', callId, ...(file ? { file } : {}),
-      // C5 task 6: a stand-in for the AI's own short reply (two sentences, no digits), as core/about.ts keeps it.
-      ...(familyId ? { reply: `You work in ${this.family(familyId)!.label}. I suggested offers to start; change any of them on the right.` } : {}),
+      idea: familyId ? context.draft?.idea ?? (text || idea) : null, source: 'ai', callId, ...(file ? { file } : {}),
+      // A deterministic stand-in for discovery. The real engine asks the connected model.
+      reply: context.conversation?.length ? 'Let us shape the workflow around that. What time and support do you have available each week?' : 'We can build a working plan together. What outcome matters most, and what is getting in the way today?',
+      approach,
     };
   }
 

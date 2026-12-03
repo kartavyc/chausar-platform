@@ -92,6 +92,7 @@ describe('first run: the name the owner asked for is the name kept (A3, S1)', ()
     expect(card.value).toBe('Pune Frames Studio');
     expect(screen.getByText('Shop product photos')).toBeTruthy();
 
+    await press('Review this plan');
     const keep = await screen.findByRole('button', { name: 'Keep this plan' });
     await waitFor(() => expect(keep.hasAttribute('disabled')).toBe(false));
     await act(async () => { fireEvent.click(keep); });
