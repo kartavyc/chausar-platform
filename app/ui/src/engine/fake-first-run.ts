@@ -105,7 +105,7 @@ function familiesWithProfessions(): FamilyTileLite[] {
 }
 
 /** A1 final check and A2: one AI About you read, by its call id, with the offers it answered. */
-export type AboutCallLite = { callId: string; offers: { name: string; line: string }[] };
+export type AboutCallLite = { callId: string; offers: { name: string; line: string }[]; oneLiner?: string; customer?: string };
 
 export class FakeFirstRun {
   private readonly host: FirstRunHost;
@@ -281,7 +281,7 @@ export class FakeFirstRun {
     this.aiReads.push({ callId, offers: answered.map((offer) => ({ name: offer.name, line: offer.line })) });
     return {
       family: this.family(familyId), profession: professionPick(familyId, source), offers: answered, country: country ? { ...country.country } : null, evidence: country?.evidence ?? null,
-      idea, source: 'ai', callId, ...(file ? { file } : {}),
+      idea: familyId && text ? text : idea, source: 'ai', callId, ...(file ? { file } : {}),
       // C5 task 6: a stand-in for the AI's own short reply (two sentences, no digits), as core/about.ts keeps it.
       ...(familyId ? { reply: `You work in ${this.family(familyId)!.label}. I suggested offers to start; change any of them on the right.` } : {}),
     };

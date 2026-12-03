@@ -1,4 +1,5 @@
 {
+  "onboarding.ways.field.step-title": "A workflow step",
   "onboarding.countrySuggestion": "Your words suggest {country}, with prices in {currency}.",
   "onboarding.countryUse": "Use {country}",
   "onboarding.countryKeep": "Keep {country}",

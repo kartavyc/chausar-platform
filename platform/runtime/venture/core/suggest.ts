@@ -34,18 +34,14 @@ export const SUGGEST_REFUSED = "The AI's suggestion failed Chausar's checks twic
 const NO_AI = 'Connect your AI first. It suggests the change; you apply it.';
 const REJECTED = 'MODEL_OUTPUT_REJECTED';
 
-const INSTRUCTIONS = `${SUGGEST_MARKER}. The owner runs the business under plan and wants to add what they wrote under ask. `
-  + 'Rewrite only these words so the plan takes it in where it fits: oneLiner (one sentence on what the business does), customer '
-  + '(who it is for), and the name and description of each offer under plan.offers, keeping every offer id and its order. '
-  + 'Offers under plan.fixedOffers belong to a playbook: read them, never rewrite them. Give back words that need no change exactly '
-  + 'as they are. When the ask needs a service the plan does not sell, put one new offer under addOffers with its name, description '
-  + 'and pricingModel (monthly, project or hourly); otherwise leave addOffers empty. Never write a price, a fee, a rate, a cost or a '
-  + 'discount, and never write a number, in digits or in words. Plain words, no dashes, no hype.';
+const INSTRUCTIONS = `${SUGGEST_MARKER}. Revise plan from ask; corrections replace assumptions. An influencer wanting a manager needs their own content, audience and brand deals, not an agency for other creators. `
+  + 'Rewrite oneLiner (purpose), customer (audience) and offer names/descriptions; keep ids, order and unchanged words. Never rewrite fixedOffers. Add at most one needed new service in addOffers, else []. Never write prices, fees, rates, costs, discounts or numbers, including number words. Plain words, no dashes or hype.';
+const STEP_INSTRUCTIONS = ' Reword step titles only; keep ids/order. doneBy, capability and note are fixed: never imply unsupported automation.';
 const COMPOSED_LINE = ' Keep the one line summary and the customer line to twenty four words or fewer, offer names to four words or fewer and descriptions to thirty.';
 const FULL_LINE = ' The plan holds as many added offers as it can, so leave addOffers empty.';
 
 export type SuggestedOffer = { name: string; description: string; pricingModel: PricingModel };
-export type SuggestOutput = { oneLiner: string; customer: string; offers: { id: string; name: string; description: string }[]; addOffers: SuggestedOffer[] };
+export type SuggestOutput = { oneLiner: string; customer: string; offers: { id: string; name: string; description: string }[]; addOffers: SuggestedOffer[]; steps?: { id: string; title: string }[] };
 
 /** The offers whose words a suggestion may change: every offer that is not a flagship playbook's own. */
 function editableOffers(blueprint: BlueprintRecord): BlueprintRecord['offers'] {
@@ -62,17 +58,17 @@ function allowedTokens(venture: VentureRecord, blueprint: BlueprintRecord, words
   return copiedTokens(venture.idea, words, blueprint.oneLiner.value, blueprint.customer.value, ...blueprint.offers.flatMap(offer => [offer.name.value, offer.description.value]));
 }
 
-function schemaFor(ids: readonly string[]): Json {
-  const line = (description: string) => ({ type: 'string', description });
+function schemaFor(ids: readonly string[], steps: readonly string[]): Json {
+  const line = () => ({ type: 'string' });
   const schema: { [key: string]: Json } = {
     type: 'object', additionalProperties: false, required: ['oneLiner', 'customer', 'addOffers'],
     properties: {
-      oneLiner: line('One sentence on what the business does. No numbers or prices.'), customer: line('Who it is for. No numbers.'),
+      oneLiner: line(), customer: line(),
       addOffers: {
-        type: 'array', description: 'At most one new offer, only when the ask needs a service the plan does not sell.',
+        type: 'array',
         items: {
           type: 'object', additionalProperties: false, required: ['name', 'description', 'pricingModel'],
-          properties: { name: line('Offer name. No numbers or prices.'), description: line('One sentence. No numbers or prices.'), pricingModel: { type: 'string', enum: ['monthly', 'project', 'hourly'] } },
+          properties: { name: line(), description: line(), pricingModel: { type: 'string', enum: ['monthly', 'project', 'hourly'] } },
         },
       },
     },
@@ -82,9 +78,16 @@ function schemaFor(ids: readonly string[]): Json {
     (schema.properties as { [key: string]: Json }).offers = {
       type: 'array', items: {
         type: 'object', additionalProperties: false, required: ['id', 'name', 'description'],
-        properties: { id: { type: 'string', enum: [...ids] }, name: line('Offer name. No numbers or prices.'), description: line('One sentence. No numbers or prices.') },
+        properties: { id: { type: 'string', enum: [...ids] }, name: line(), description: line() },
       },
     };
+  }
+  if (steps.length) {
+    (schema.required as string[]).push('steps');
+    (schema.properties as { [key: string]: Json }).steps = { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['id', 'title'],
+      properties: { id: { type: 'string', enum: [...steps] }, title: line() },
+    } };
   }
   return schema;
 }
@@ -100,7 +103,7 @@ export function validateSuggestOutput(raw: unknown, blueprint: BlueprintRecord, 
   const editable = editableOffers(blueprint);
   const composed = isComposedRecord(blueprint);
   const keys = editable.length ? ['oneLiner', 'customer', 'offers', 'addOffers'] : ['oneLiner', 'customer', 'addOffers'];
-  const body = exactPayload(raw, keys, keys, REJECTED);
+  const body = exactPayload(raw, blueprint.flagshipSteps ? keys : [...keys, 'steps'], keys, REJECTED);
   const words = (value: unknown, field: string, max: number, cap: number) => {
     const text = styledWords(value, field, max, allowed);
     noNumberWords(text, field, allowed);
@@ -132,7 +135,16 @@ export function validateSuggestOutput(raw: unknown, blueprint: BlueprintRecord, 
       pricingModel: offer.pricingModel,
     };
   });
-  return { oneLiner, customer, offers, addOffers };
+  let steps: SuggestOutput['steps'];
+  if (body.steps !== undefined) {
+    check(Array.isArray(body.steps) && body.steps.length === blueprint.deliverySteps.length, REJECTED, 'The AI changed the steps in the plan.');
+    steps = (body.steps as unknown[]).map((item, index) => {
+      const step = exactPayload(item, ['id', 'title'], ['id', 'title'], REJECTED);
+      check(step.id === blueprint.deliverySteps[index].id, REJECTED, 'The AI changed the steps in the plan.');
+      return { id: blueprint.deliverySteps[index].id, title: words(step.title, 'step title', 160, 24) };
+    });
+  }
+  return { oneLiner, customer, offers, addOffers, ...(steps ? { steps } : {}) };
 }
 
 /**
@@ -145,17 +157,19 @@ export function suggestTask(input: { venture: VentureRecord; blueprint: Blueprin
   const allowed = allowedTokens(venture, blueprint, words);
   const task: ModelTask<SuggestOutput> = {
     purpose: 'plan-suggest',
-    instructions: `${INSTRUCTIONS}${isComposedRecord(blueprint) ? COMPOSED_LINE : ''}${canAdd(blueprint) ? '' : FULL_LINE}`,
+    instructions: `${INSTRUCTIONS}${blueprint.flagshipSteps ? '' : STEP_INSTRUCTIONS}${isComposedRecord(blueprint) ? COMPOSED_LINE : ''}${canAdd(blueprint) ? '' : FULL_LINE}`,
     input: {
       ask: words,
+      ownerIdea: venture.idea,
       plan: {
         name: blueprint.name.value, serviceType: blueprint.serviceType, oneLiner: blueprint.oneLiner.value, customer: blueprint.customer.value,
         offers: editable.map(offer => ({ id: offer.id, name: offer.name.value, description: offer.description.value, pricingModel: offer.pricing.model })),
         fixedOffers: blueprint.offers.filter(offer => offer.playbookOffer).map(offer => offer.name.value),
+        ...(!blueprint.flagshipSteps ? { steps: blueprint.deliverySteps.map(step => ({ id: step.id, title: step.title.value, doneBy: step.doneBy, capability: step.capability, note: step.note })) } : {}),
       },
     },
     schemaName: 'venture-plan-suggest',
-    schema: schemaFor(editable.map(offer => offer.id)),
+    schema: schemaFor(editable.map(offer => offer.id), blueprint.flagshipSteps ? [] : blueprint.deliverySteps.map(step => step.id)),
     validate: raw => validateSuggestOutput(raw, blueprint, allowed),
     containsClientData: false,
     maxOutputTokens: 1024,
@@ -199,6 +213,13 @@ export function planChanges(blueprint: BlueprintRecord, output: SuggestOutput): 
     if (Object.keys(entry).length > 1) offers.push(entry);
   }
   if (offers.length) patch.offers = offers;
+  for (const step of output.steps ?? []) {
+    const current = blueprint.deliverySteps.find(item => item.id === step.id);
+    if (current && differs(current.title.value, step.title)) {
+      (patch.steps ??= []).push(step);
+      change('step-title', step.id, current.title.value, step.title, `A workflow step becomes: ${step.title}`);
+    }
+  }
   const [added] = output.addOffers;
   if (added) {
     patch.addOffer = { name: added.name, description: added.description, pricingModel: added.pricingModel };

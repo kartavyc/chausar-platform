@@ -2,7 +2,7 @@
   "about": {
     "instructionChars": 1575,
     "inputChars": 6224,
-    "schemaChars": 1784
+    "schemaChars": 1882
   },
   "country-suggestion": {
     "instructionChars": 643,
@@ -36,12 +36,12 @@
   },
   "plan-suggest": {
     "instructionChars": 822,
-    "inputChars": 363,
+    "inputChars": 503,
     "schemaChars": 1107
   },
   "plan-suggest-repair": {
     "instructionChars": 950,
-    "inputChars": 450,
+    "inputChars": 590,
     "schemaChars": 1107
   },
   "brief": {

@@ -728,3 +728,26 @@
   gap: var(--sp-3);
   margin-block: var(--sp-3);
 }
+.editGroup {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3);
+  border: var(--hair) solid var(--line);
+  border-radius: var(--r-tile);
+}
+
+.editOffers {
+  display: grid;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editOffers > li {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}

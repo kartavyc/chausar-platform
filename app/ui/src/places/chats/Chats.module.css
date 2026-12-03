@@ -290,6 +290,7 @@
 
 .paneHead {
   display: flex;
+  flex-wrap: wrap;
   flex: none;
   align-items: center;
   gap: var(--sp-3);
@@ -325,6 +326,14 @@
 
 .log {
   flex: 1;
+}
+
+.revisionBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: var(--sp-4) var(--pad-tile);
 }
 
 .paneNote {

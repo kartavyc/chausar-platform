@@ -40,6 +40,24 @@ async function skipAi() { await press('Skip for now: use templates'); }
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('first run, step 1: Connect your AI', () => {
+  it('returns from profession confirmation to the same editable plan before keeping anything', async () => {
+    const { calls } = start();
+    await skipAi();
+    await press(/^Teaching and coaching/);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Creator manager' } });
+    fireEvent.change(screen.getByLabelText('What should this plan help you do?'), { target: { value: 'Manage my own creator business.' } });
+    fireEvent.change(screen.getByLabelText("Who it's for"), { target: { value: 'My audience and brand partners.' } });
+    await press('Keep this plan');
+    await press('Back to your plan');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Creator manager');
+    expect((screen.getByLabelText('What should this plan help you do?') as HTMLInputElement).value).toBe('Manage my own creator business.');
+    expect(calls.some(([method]) => method === 'workspace.create')).toBe(false);
+    await press('Keep this plan');
+    await answerSideWork();
+    await waitFor(() => expect(calls.find(([method]) => method === 'venture.blueprint.draft')?.[1]).toMatchObject({
+      shown: { name: 'Creator manager', oneLiner: 'Manage my own creator business.', customer: 'My audience and brand partners.' },
+    }));
+  });
   it('shows the three ways in, the tools as found, and the way on with templates', async () => {
     timeZone('Asia/Kolkata');
     start();

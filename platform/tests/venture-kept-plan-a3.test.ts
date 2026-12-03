@@ -18,8 +18,34 @@ const AI = {
     { name: 'Monthly photo support', line: 'Fresh photos for a shop every month.' },
   ],
   countryCode: 'IN', evidence: 'studio in Pune',
+  oneLiner: 'Build my photography practice around weekend shoots.',
+  customer: 'Local families and independent shops.',
 };
 const NAME = 'Pune Frames Studio';
+
+test('keeps the owner purpose and audience instead of replacing them with the field template', async t => {
+  const { engine } = await engineFor(t);
+  await engine.request('workspace.create', { name: NAME, passphrase: PASSPHRASE, pack: 'services' });
+  await engine.request('venture.create', { idea: 'I want to manage content and sponsorships for an influencer.', countryCode: 'IN' });
+  await interview(engine);
+  const shown = { name: 'Creator manager', by: 'template', offers: [{ name: 'Brand partnerships', line: 'Manage sponsorship briefs and deliverables.' }],
+    oneLiner: 'Manage content, collaborations and brand deals for an influencer.', customer: 'An independent creator and their brand partners.' };
+  const { blueprint } = await engine.request('venture.blueprint.draft', { useTemplate: true, shown }) as any;
+  assert.equal(blueprint.oneLiner.value, shown.oneLiner);
+  assert.equal(blueprint.customer.value, shown.customer);
+  assert.equal(blueprint.customer.by, 'owner');
+  assert.equal(blueprint.status, 'draft');
+  assert.equal(blueprint.offers[0].pricing.unitPriceMinor, null);
+  const first = blueprint.deliverySteps[0];
+  const changed = await engine.request('venture.blueprint.update', {
+    basedOn: { blueprintId: blueprint.id, digest: blueprint.digest },
+    patch: { steps: [{ id: first.id, title: 'Collect the creator goals and brand briefs' }] },
+  }) as any;
+  assert.equal(changed.blueprint.deliverySteps[0].title.value, 'Collect the creator goals and brand briefs');
+  assert.equal(changed.blueprint.deliverySteps[0].doneBy, first.doneBy);
+  assert.equal(changed.blueprint.deliverySteps[0].capability, first.capability);
+  await assert.rejects(engine.request('venture.blueprint.update', { patch: { steps: [{ id: first.id, title: 'Publish automatically', doneBy: 'agent' }] } }), { code: 'INVALID_VENTURE_REQUEST' });
+});
 
 /** The template interview answered as the first run answers it (places/onboarding/flow.ts answerFor). */
 async function interview(engine: { request(method: string, payload?: unknown): Promise<any> }) {
@@ -44,7 +70,7 @@ test('A3 S1: Keep this plan keeps the AI card: its name and offers reach the pla
   assert.equal(read.source, 'ai');
   assert.deepEqual(read.offers, AI.offers);
   // The card the owner saw: the AI's offers, and the name they kept.
-  const card = { name: NAME, by: 'model', callId: read.callId, offers: read.offers.map((offer: any) => ({ name: offer.name, line: offer.line })) };
+  const card = { name: NAME, by: 'model', callId: read.callId, oneLiner: read.oneLiner, customer: read.customer, offers: read.offers.map((offer: any) => ({ name: offer.name, line: offer.line })) };
 
   await engine.request('workspace.create', { name: NAME, passphrase: PASSPHRASE, pack: 'services' });
   await engine.request('venture.create', { idea: read.idea, countryCode: 'IN', workingName: NAME });
@@ -54,6 +80,8 @@ test('A3 S1: Keep this plan keeps the AI card: its name and offers reach the pla
   // The plan page.
   const plan = (await engine.request('venture.blueprint.get', {}) as any).blueprint;
   assert.equal(plan.name.value, NAME);
+  assert.deepEqual(plan.customer, { value: AI.customer, label: 'assumption', by: 'model' });
+  assert.equal(plan.oneLiner.value, AI.oneLiner);
   assert.deepEqual(plan.offers.map((offer: any) => offer.name.value), AI.offers.map(offer => offer.name), 'exactly the card offers, in order');
   assert.equal(plan.source, 'model', 'labelled as the AI\'s words, not "Written from built-in templates"');
   const template = FAMILIES.find(family => family.id === 'creative')!.offers.map(offer => offer.name);

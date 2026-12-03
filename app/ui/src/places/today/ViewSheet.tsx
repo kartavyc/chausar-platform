@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useT } from '../../text';
 import { useResource } from '../../engine/context';
 import { Sheet } from '../../parts/Sheet';
+import { Button } from '../../parts/Button';
+import { goTo } from '../../shell/navigation';
 import { AmountsText } from '../../parts/AmountsText';
 import type { SheetComponentProps } from '../../shell/sheets';
 import type { QueueItemView } from '../../engine/types';
@@ -61,6 +63,10 @@ export function ViewSheet({ id, onClose, returnFocus }: SheetComponentProps) {
       returnFocus={returnFocus}
     >
       {decided && <p className={s.sheetDecided} role="status" data-sheet-decided="">{decided.line}</p>}
+      {kind === 'plan' && <div className={s.planActions}>
+        <Button variant="primary" onClick={() => { onClose(); goTo('chats', undefined, { revise: 'plan' }); }}>{t('chats.revise.title')}</Button>
+        <Button onClick={() => { onClose(); goTo('business', 'plan', { edit: '1' }); }}>{t('business.editPlan')}</Button>
+      </div>}
       {data.sections.map((section, i) => (
         <section key={`${section.heading ?? ''}:${i}`} className={s.part}>
           {section.heading && <h3 className={s.partHeading}>{section.heading}</h3>}

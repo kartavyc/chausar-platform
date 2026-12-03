@@ -19,6 +19,7 @@ import fields from '../../parts/Field.module.css';
 import { Fold } from '../../parts/Fold';
 import { Select } from '../../parts/Select';
 import { LoadingPlace } from '../../parts/Skeleton';
+import { useRoute } from '../../shell/navigation';
 
 /**
  * Plan and playbook (venture.blueprint.get) in the D look: the plan's name and one line with who it is for, how far
@@ -34,7 +35,8 @@ import { LoadingPlace } from '../../parts/Skeleton';
 export function PlanView() {
   const t = useT();
   const plan = usePlan();
-  const [changing, setChanging] = useState(false);
+  const route = useRoute();
+  const [changing, setChanging] = useState(route.query.edit === '1');
 
   if (plan.error) return <p className={s.problem} role="alert">{t('business.failed', { message: plan.error.message })}</p>;
   if (plan.data === undefined) return <LoadingPlace shape="settings" />;
@@ -235,7 +237,9 @@ function OfferCard({ view, offerId }: { view: BlueprintViewLite; offerId: string
 }
 
 /** Name, one line and who it's for. Only what changed is sent; the engine writes a new draft version. */
-function ChangeForm({ plan, onDone, onCancel }: { plan: BlueprintLite; onDone: () => void; onCancel: () => void }) {
+function ChangeForm({ plan: initialPlan, onDone, onCancel }: { plan: BlueprintLite; onDone: () => void; onCancel: () => void }) {
+  // Keep the version being edited even if a queue event refreshes the page. basedOn detects a stale save.
+  const [plan] = useState(initialPlan);
   const t = useT();
   const client = useEngine();
   const business = useResource('venture.get', {});
@@ -247,6 +251,8 @@ function ChangeForm({ plan, onDone, onCancel }: { plan: BlueprintLite; onDone: (
   const [name, setName] = useState(plan.name.value);
   const [oneLiner, setOneLiner] = useState(plan.oneLiner.value);
   const [customer, setCustomer] = useState(plan.customer.value);
+  const [offers, setOffers] = useState(plan.offers.map(offer => ({ id: offer.id, name: offer.name.value, description: offer.description.value })));
+  const [steps, setSteps] = useState(plan.deliverySteps.map(step => ({ id: step.id, title: step.title.value })));
   /** C4 task 1: offers the owner added that are marked to take out, and a new offer's name. */
   const [takeOut, setTakeOut] = useState<readonly string[]>([]);
   const [newOffer, setNewOffer] = useState('');
@@ -260,6 +266,16 @@ function ChangeForm({ plan, onDone, onCancel }: { plan: BlueprintLite; onDone: (
     if (name.trim() && name.trim() !== plan.name.value) patch.name = name.trim();
     if (oneLiner.trim() && oneLiner.trim() !== plan.oneLiner.value) patch.oneLiner = oneLiner.trim();
     if (customer.trim() && customer.trim() !== plan.customer.value) patch.customer = customer.trim();
+    const offerChanges = offers.filter(offer => !takeOut.includes(offer.id)).flatMap(offer => {
+      const was = plan.offers.find(item => item.id === offer.id)!;
+      const change: NonNullable<BlueprintPatchLite['offers']>[number] = { id: offer.id };
+      if (offer.name.trim() !== was.name.value) change.name = offer.name.trim();
+      if (offer.description.trim() !== was.description.value) change.description = offer.description.trim();
+      return Object.keys(change).length > 1 ? [change] : [];
+    });
+    if (offerChanges.length) patch.offers = offerChanges;
+    const stepChanges = steps.filter(step => step.title.trim() !== plan.deliverySteps.find(item => item.id === step.id)!.title.value).map(step => ({ ...step, title: step.title.trim() }));
+    if (!plan.flagshipSteps && stepChanges.length) patch.steps = stepChanges;
     // C4 task 1: a new offer has no price yet (Set your prices names it); its one line is its name until the owner writes one.
     const adding = newOffer.trim();
     if (adding.length >= 2) patch.addOffer = { name: adding, description: adding, pricingModel: 'project' };
@@ -268,8 +284,9 @@ function ChangeForm({ plan, onDone, onCancel }: { plan: BlueprintLite; onDone: (
     setProblem(null);
     try {
       // The engine takes out one offer per change: each one first, then the rest of the change.
-      for (const id of takeOut) await client.request('venture.blueprint.update', { patch: { removeOffer: { id } } });
-      if (Object.keys(patch).length > 0) await client.request('venture.blueprint.update', { patch });
+      let current = plan;
+      for (const id of takeOut) current = (await client.request('venture.blueprint.update', { patch: { removeOffer: { id } }, basedOn: { blueprintId: current.id, digest: current.digest } })).blueprint;
+      if (Object.keys(patch).length > 0) await client.request('venture.blueprint.update', { patch, basedOn: { blueprintId: current.id, digest: current.digest } });
       await quoteAgain(client);
       onDone();
     } catch (error) {
@@ -287,10 +304,10 @@ function ChangeForm({ plan, onDone, onCancel }: { plan: BlueprintLite; onDone: (
       <Field label={t('business.fieldOneLiner')} value={oneLiner} maxLength={160} onChange={(event) => setOneLiner(event.currentTarget.value)} />
       <Field multiline label={t('business.fieldCustomer')} value={customer} maxLength={200} rows={2} onChange={(event) => setCustomer(event.currentTarget.value)} />
       {/* C4 task 1: the offers; one the owner added can be taken out (the plan's own stay), and a new one added. */}
-      <fieldset className={fields.field}>
+      <fieldset className={cx(fields.field, s.editGroup)}>
         <legend className={fields.label}>{t('business.offers')}</legend>
-        <ul className={s.checks}>
-          {plan.offers.map((offer) => (
+        <ul className={s.editOffers}>
+          {plan.offers.map((offer, index) => (
             <li key={offer.id}>
               {offer.addedByOwner ? (
                 <label>
@@ -299,11 +316,23 @@ function ChangeForm({ plan, onDone, onCancel }: { plan: BlueprintLite; onDone: (
                   {' '}{offer.name.value}
                 </label>
               ) : <span>{offer.name.value}</span>}
+              {!takeOut.includes(offer.id) && <>
+                <Field label={t('business.offerName', { number: index + 1 })} value={offers[index]!.name} required minLength={2} maxLength={60}
+                  onChange={event => { const name = event.currentTarget.value; setOffers(was => was.map(item => item.id === offer.id ? { ...item, name } : item)); }} />
+                <Field label={t('business.offerDescription', { number: index + 1 })} value={offers[index]!.description} required minLength={2} maxLength={200}
+                  onChange={event => { const description = event.currentTarget.value; setOffers(was => was.map(item => item.id === offer.id ? { ...item, description } : item)); }} />
+              </>}
             </li>
           ))}
         </ul>
       </fieldset>
       <Field label={t('business.addOffer')} value={newOffer} maxLength={60} onChange={(event) => setNewOffer(event.currentTarget.value)} />
+      {!plan.flagshipSteps && <fieldset className={cx(fields.field, s.editGroup)}>
+        <legend className={fields.label}>{t('business.steps')}</legend>
+        <p className={s.note}>{t('business.editStepsHint')}</p>
+        {steps.map((step, index) => <Field key={step.id} label={t('business.stepTitle', { number: index + 1 })} value={step.title} required minLength={2} maxLength={160}
+          onChange={event => { const title = event.currentTarget.value; setSteps(was => was.map(item => item.id === step.id ? { ...item, title } : item)); }} />)}
+      </fieldset>}
       {problem && <p className={s.problem} role="alert">{problem}</p>}
       <div className={s.buttons}>
         <Button onClick={onCancel}>{t('business.cancel')}</Button>
